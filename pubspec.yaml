@@ -34,10 +34,13 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/images/logo.png"
+  # Source art: design/brand (make_logo.py). Regenerate with:
+  # dart run flutter_launcher_icons
+  image_path: "design/brand/png/launcher_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#0B0F10"
-  adaptive_icon_foreground: "assets/images/logo.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#1DE874"
+  adaptive_icon_foreground: "design/brand/png/launcher_foreground.png"
 
 # Source images live in design/splash (not bundled into the app). Regenerate
 # with: dart run flutter_native_splash:create
