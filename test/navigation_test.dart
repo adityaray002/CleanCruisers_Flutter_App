@@ -42,7 +42,10 @@ void main() {
     await settle(tester);
   }
 
-  String location() => router.routerDelegate.currentConfiguration.uri.path;
+  // The screen on top. (After `push` the URL stays the one below, so read
+  // the top of the stack instead.)
+  String location() =>
+      router.routerDelegate.currentConfiguration.matches.last.matchedLocation;
 
   Future<void> pressBack(WidgetTester tester) async {
     await tester.binding.handlePopRoute();
@@ -76,6 +79,47 @@ void main() {
     await settle(tester);
     await pressBack(tester);
     expect(location(), '/services');
+    expect(appClosed, isFalse);
+  });
+
+  testWidgets(
+      'back on a screen opened without one behind it goes to its parent, '
+      'never closes the app', (tester) async {
+    await pumpApp(tester);
+    // e.g. "View booking" after sending one opens the booking with `go`.
+    const parents = {
+      '/bookings/CC-1234': '/bookings',
+      '/service/wash-full': '/services',
+      '/addresses': '/profile',
+      '/plans': '/profile',
+      '/referral': '/profile',
+      '/blog': '/profile',
+      '/blog/e20-petrol-car-maintenance-tips': '/blog',
+    };
+    for (final MapEntry(key: screen, value: parent) in parents.entries) {
+      router.go(screen);
+      await settle(tester);
+      await pressBack(tester);
+      expect(location(), parent, reason: 'back from $screen');
+      expect(appClosed, isFalse, reason: 'back from $screen');
+    }
+  });
+
+  testWidgets('back on a pushed screen still returns to where it came from',
+      (tester) async {
+    await pumpApp(tester);
+    router.go('/profile');
+    await settle(tester);
+    router.push('/blog');
+    await settle(tester);
+    router.push('/blog/e20-petrol-car-maintenance-tips');
+    await settle(tester);
+    await pressBack(tester);
+    expect(location(), '/blog');
+    await pressBack(tester);
+    expect(location(), '/profile');
+    await pressBack(tester);
+    expect(location(), '/home');
     expect(appClosed, isFalse);
   });
 }

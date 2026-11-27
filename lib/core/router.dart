@@ -29,6 +29,28 @@ import 'pricing.dart';
 
 NoTransitionPage<void> _tab(Widget child) => NoTransitionPage(child: child);
 
+/// A screen outside the tabs. Opened with `push` it has a screen behind it
+/// and back simply returns there. Opened with `go` (a button such as
+/// "View booking", a redirect, a link) nothing is behind it, and Android
+/// would close the app on back; it opens [parent] instead.
+class _BackTo extends StatelessWidget {
+  final String parent;
+  final Widget child;
+  const _BackTo(this.parent, this.child);
+
+  @override
+  Widget build(BuildContext context) {
+    final first = ModalRoute.of(context)?.isFirst ?? false;
+    return PopScope(
+      canPop: !first,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(parent);
+      },
+      child: child,
+    );
+  }
+}
+
 /// Re-runs the router's redirect whenever the signed-in user changes.
 class _AuthRefresh extends ChangeNotifier {
   late final StreamSubscription<Object?> _sub;
@@ -65,7 +87,8 @@ String? authRedirect(
     return onLogin && !onboarding.contains(path) ? null : '/login';
   }
   if (!hasName) return path == '/login/name' ? null : '/login/name';
-  if (!hasSetup) return path == '/login/address' ? null : '/login/address';
+  // Back from the address step re-opens the name step.
+  if (!hasSetup) return onboarding.contains(path) ? null : '/login/address';
   return onLogin ? '/home' : null;
 }
 
@@ -113,7 +136,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/login/address', builder: (_, __) => const AddressScreen()),
       if (kFakeServer)
         GoRoute(
-            path: '/test-tools', builder: (_, __) => const TestToolsScreen()),
+            path: '/test-tools',
+            builder: (_, __) => const _BackTo('/profile', TestToolsScreen())),
       ShellRoute(
         builder: (_, __, child) => MainShell(child: child),
         routes: [
@@ -145,8 +169,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/service/:id',
-        builder: (_, s) =>
-            ServiceDetailScreen(serviceId: s.pathParameters['id']!),
+        builder: (_, s) => _BackTo('/services',
+            ServiceDetailScreen(serviceId: s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/book/:id',
@@ -166,16 +190,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/bookings/:ref',
-        builder: (_, s) =>
-            BookingDetailScreen(bookingRef: s.pathParameters['ref']!),
+        builder: (_, s) => _BackTo('/bookings',
+            BookingDetailScreen(bookingRef: s.pathParameters['ref']!)),
       ),
-      GoRoute(path: '/addresses', builder: (_, __) => const AddressesScreen()),
-      GoRoute(path: '/plans', builder: (_, __) => const PlansScreen()),
-      GoRoute(path: '/referral', builder: (_, __) => const ReferralScreen()),
-      GoRoute(path: '/blog', builder: (_, __) => const BlogListScreen()),
+      GoRoute(
+          path: '/addresses',
+          builder: (_, __) => const _BackTo('/profile', AddressesScreen())),
+      GoRoute(
+          path: '/plans',
+          builder: (_, __) => const _BackTo('/profile', PlansScreen())),
+      GoRoute(
+          path: '/referral',
+          builder: (_, __) => const _BackTo('/profile', ReferralScreen())),
+      GoRoute(
+          path: '/blog',
+          builder: (_, __) => const _BackTo('/profile', BlogListScreen())),
       GoRoute(
         path: '/blog/:id',
-        builder: (_, s) => BlogDetailScreen(id: s.pathParameters['id']!),
+        builder: (_, s) =>
+            _BackTo('/blog', BlogDetailScreen(id: s.pathParameters['id']!)),
       ),
     ],
   );

@@ -93,6 +93,10 @@ class _AuthScaffold extends StatelessWidget {
   final List<Widget> children;
   final Widget action;
   final bool showBack;
+
+  /// What the back arrow and Android back do. Unset: go back a screen.
+  /// Set on sign-up steps, which the router opens without a screen behind.
+  final VoidCallback? onBack;
   final bool hero;
 
   /// Sign-up steps: "Step 1 of 2" and a progress bar.
@@ -103,6 +107,7 @@ class _AuthScaffold extends StatelessWidget {
     required this.children,
     required this.action,
     this.showBack = false,
+    this.onBack,
     this.hero = false,
     this.step,
     this.steps,
@@ -143,7 +148,7 @@ class _AuthScaffold extends StatelessWidget {
       const SizedBox(height: AppSpace.xxl),
     ]);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final page = AnnotatedRegion<SystemUiOverlayStyle>(
       value: showHero
           ? AppTheme.overlayDark.copyWith(
               statusBarIconBrightness: Brightness.light,
@@ -184,7 +189,7 @@ class _AuthScaffold extends StatelessWidget {
                                   side: BorderSide(color: AppColors.border)),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
-                                onTap: () => context.pop(),
+                                onTap: onBack ?? () => context.pop(),
                                 child: const SizedBox(
                                   width: 44,
                                   height: 44,
@@ -216,6 +221,15 @@ class _AuthScaffold extends StatelessWidget {
           ]),
         ),
       ),
+    );
+    if (onBack == null) return page;
+    // Android back does the same as the arrow instead of closing the app.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack!();
+      },
+      child: page,
     );
   }
 }
@@ -575,7 +589,8 @@ class _NameScreenState extends ConsumerState<NameScreen> {
           name: _name.text.trim(), car: ApiCar(_car!, _model.text.trim()));
       await auth.saveName(_name.text);
       ref.invalidate(meProvider);
-      // The router moves on once the name is saved.
+      // On to the address step (the router skips it when it's done already).
+      if (mounted) context.go('/login/address');
     } on Object {
       if (mounted) {
         showMessage(context, 'Couldn\'t save. Check your connection.');
@@ -585,11 +600,40 @@ class _NameScreenState extends ConsumerState<NameScreen> {
     }
   }
 
+  /// Back from the first sign-up step: the OTP is already used, so going
+  /// back means logging out and starting again with another number.
+  Future<void> _changeNumber() async {
+    if (_saving) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Use a different number?'),
+        content: Text("You're logged in as "
+            '${phoneLabel(ref.read(authServiceProvider).phone ?? '')}. '
+            "Going back logs you out, and you'll need a new OTP."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Stay')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Change number')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(profileProvider.notifier).clear();
+    // The router then opens the mobile number screen.
+    await ref.read(authServiceProvider).signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     return _AuthScaffold(
       step: 1,
       steps: 2,
+      showBack: true,
+      onBack: _changeNumber,
       title: 'Welcome!',
       subtitle: 'Tell us about you and your car. Just once.',
       action: PrimaryButton(
@@ -701,6 +745,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     return _AuthScaffold(
       step: 2,
       steps: 2,
+      showBack: true,
+      // The name step is filled in already; it opens with what was saved.
+      onBack: () => context.go('/login/name'),
       title: 'Where do you park?',
       subtitle: 'Our expert comes here for every wash.',
       action: Column(mainAxisSize: MainAxisSize.min, children: [
