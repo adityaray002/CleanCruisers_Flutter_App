@@ -27,7 +27,32 @@ import '../screens/wallet_screen.dart';
 import '../widgets/ui.dart';
 import 'pricing.dart';
 
-NoTransitionPage<void> _tab(Widget child) => NoTransitionPage(child: child);
+NoTransitionPage<void> _tab(Widget child) =>
+    NoTransitionPage(child: _TabBack(child));
+
+/// Back on a tab other than Home opens Home instead of closing the app.
+///
+/// It has to sit on the tab's own page, inside the shell's navigator: on
+/// Android 14+ (predictive back) Flutter tells the system up front whether
+/// the app wants the back gesture, and it asks the innermost navigator. A
+/// PopScope around the whole shell is not seen there, so the system closed
+/// the app from Services, My Bookings, Offers and Profile.
+class _TabBack extends StatelessWidget {
+  final Widget child;
+  const _TabBack(this.child);
+
+  @override
+  Widget build(BuildContext context) {
+    final home = GoRouterState.of(context).uri.path.startsWith('/home');
+    return PopScope(
+      canPop: home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go('/home');
+      },
+      child: child,
+    );
+  }
+}
 
 /// A screen outside the tabs. Opened with `push` it has a screen behind it
 /// and back simply returns there. Opened with `go` (a button such as

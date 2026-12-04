@@ -27,9 +27,9 @@ class MainShell extends ConsumerWidget {
         // Only Home closes the app; every other screen in the shell
         // (including Services, which has no tab) goes back to Home.
         //
-        // The PopScope tells Android the app handles back on those screens:
-        // with predictive back (Android 14+) the system otherwise closes the
-        // app without asking. The BackButtonListener then does the work.
+        // On Android 14+ the system only sends back to the app when the app
+        // claims it; each tab's page does that (_TabBack in router.dart).
+        // The BackButtonListener then does the work.
         child: PopScope(
             canPop: GoRouterState.of(context).uri.path.startsWith('/home'),
             child: BackButtonListener(

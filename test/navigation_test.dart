@@ -13,6 +13,9 @@ void main() {
 
   late GoRouter router;
   late bool appClosed;
+  // What the app last told Android 14+ (predictive back): true = "the app
+  // handles back here", false = "the system may close the app".
+  bool? frameworkHandlesBack;
 
   // Home has looping animations, so pumpAndSettle would never return.
   Future<void> settle(WidgetTester tester) async {
@@ -36,7 +39,14 @@ void main() {
     router = container.read(routerProvider);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        routerConfig: router,
+        // What the app would tell Android (SystemNavigator.setFrameworkHandlesBack).
+        onNavigationNotification: (n) {
+          frameworkHandlesBack = n.canHandlePop;
+          return true;
+        },
+      ),
     ));
     router.go('/home');
     await settle(tester);
@@ -61,6 +71,38 @@ void main() {
       await pressBack(tester);
       expect(location(), '/home', reason: 'back from $tab');
       expect(appClosed, isFalse, reason: 'back from $tab');
+    }
+  });
+
+  testWidgets(
+      'on Android 14+ the app claims back on every tab except Home, '
+      'so the system does not close it', (tester) async {
+    await pumpApp(tester);
+    expect(frameworkHandlesBack ?? false, isFalse, reason: 'Home');
+    for (final tab in [
+      '/services?cat=detailing',
+      '/bookings',
+      '/wallet',
+      '/profile'
+    ]) {
+      router.go(tab);
+      await settle(tester);
+      expect(frameworkHandlesBack, isTrue, reason: tab);
+      router.go('/home');
+      await settle(tester);
+      expect(frameworkHandlesBack, isFalse, reason: 'Home after $tab');
+    }
+    // Tab to tab, without Home in between.
+    router.go('/services');
+    await settle(tester);
+    router.go('/profile');
+    await settle(tester);
+    expect(frameworkHandlesBack, isTrue, reason: 'services then profile');
+    // Screens outside the tabs, opened with nothing behind them.
+    for (final screen in ['/plans', '/referral', '/blog', '/addresses']) {
+      router.go(screen);
+      await settle(tester);
+      expect(frameworkHandlesBack, isTrue, reason: screen);
     }
   });
 
