@@ -101,11 +101,22 @@ save('symbol_mono_ink.svg', svg(full(INK, W, INK)))
 save('symbol_mono_white.svg', svg(full(W, MONO, W)))
 save('app_icon_green.svg', icon(G, full(INK, G, W)))
 save('app_icon_dark.svg', icon(INK, full(W, INK, G)))
-save('app_icon_small.svg', icon(G, simple(INK, G, W), 0.70))
-# Android adaptive icon: transparent, symbol inside the safe zone (bg colour comes from pubspec)
-save('app_icon_foreground.svg', svg(f'<g transform="translate({256*(1-0.57):.1f} {256*(1-0.57):.1f}) scale(0.57)">{full(INK, G, W)}</g>'))
-save('splash.svg', svg(f'<g transform="translate(64 64) scale(0.75)">{full(INK, W, G)}</g>'))
-save('splash_android12.svg', svg(f'<g transform="translate({256*(1-0.48):.1f} {256*(1-0.48):.1f}) scale(0.48)">{full(INK, W, G)}</g>'))
+# App icon, splash and in-app logo use the simple symbol (no lane marks), as big as the masks allow.
+# The symbol's smallest enclosing circle (measured from a render): centre (273, 233.75), radius 258.
+# Centring that circle, not the bounding box, lets it grow ~11% inside a round mask.
+CX, CY, CR = 273, 233.75, 258
+def in_circle(inner, r):  # symbol scaled so its enclosing circle has radius r, centred on the canvas
+    s = r / CR
+    return f'<g transform="translate({256 - CX*s:.1f} {256 - CY*s:.1f}) scale({s:.4f})">{inner}</g>'
+def in_square(inner, s):  # bounding box centred, for square icons (iOS, legacy Android)
+    bx, by = (49.5 + 462) / 2, (58 + 453.5) / 2
+    return f'<g transform="translate({256 - bx*s:.1f} {256 - by*s:.1f}) scale({s})">{inner}</g>'
+save('app_icon_small.svg', svg(f'<rect width="512" height="512" fill="{G}"/>' + in_circle(simple(INK, G, W), 200)))
+save('app_icon_launcher.svg', svg(f'<rect width="512" height="512" fill="{G}"/>' + in_square(simple(INK, G, W), 0.80)))
+# Android adaptive icon: transparent; the launcher shows a circle of radius ~171 (72 of 108 dp), keep a little inside it
+save('app_icon_foreground.svg', svg(in_circle(simple(INK, G, W), 158)))
+save('splash.svg', svg(in_square(simple(INK, W, G), 0.80)))
+save('splash_android12.svg', svg(in_circle(simple(INK, W, G), 158)))
 save('logo_horizontal.svg', lockup(full(INK, W, G), INK, GD, None))
 save('logo_horizontal_on_dark.svg', lockup(full(W, INK, G), W, G, None))
 save('logo_horizontal_mono_white.svg', lockup(full(W, MONO, W), W, W, None))

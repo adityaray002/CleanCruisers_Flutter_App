@@ -14,8 +14,9 @@ the app icon and small spaces.
 | `logo_tagline.svg`, `logo_tagline_on_dark.svg`, `logo_tagline_mono_white.svg` | Main logo: standee, vehicle, print, website header |
 | `logo_horizontal*.svg` | Without the tagline: where the work is already clear (inside the app, invoices) |
 | `symbol.svg`, `symbol_on_dark.svg`, `symbol_mono_*.svg` | The symbol alone, 32 px and bigger |
-| `symbol_simple.svg`, `app_icon_small.svg` | Below 32 px (favicon, the small round logo in the app): no lane marks |
-| `app_icon_green.svg`, `app_icon_dark.svg`, `app_icon_foreground.svg` | App icons (green is the store icon) |
+| `symbol_simple.svg`, `app_icon_small.svg` | The symbol the app uses everywhere (no lane marks); `app_icon_small` is the round in-app logo |
+| `app_icon_launcher.svg`, `app_icon_foreground.svg`, `splash*.svg` | App icon (square / Android adaptive) and splash: simple symbol, as big as the masks allow |
+| `app_icon_green.svg`, `app_icon_dark.svg` | Icon tiles with the lane-mark symbol, for large marketing use |
 | `splash*.svg` | Native splash art |
 | `png/` | Rendered from the SVGs: launcher icon sources and ~6000 px logo PNGs |
 
@@ -44,7 +45,7 @@ For print, send the **SVG** (or a PDF made from it), never the PNG.
 python design/brand/make_logo.py design/brand assets/google_fonts/Manrope-ExtraBold.ttf assets/google_fonts/Manrope-SemiBold.ttf
 ```
 
-Then render the PNGs (headless Chrome, transparent background), copy `app_icon_small` to
+Then render the PNGs (headless Chrome, transparent background), copy `app_icon_small` (in-app logo) to
 `assets/images/logo.png`, and run `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.
 
 `explorations/` keeps the earlier directions (pin, drop, shine, C-spark, road v1–v4) and why they were dropped
