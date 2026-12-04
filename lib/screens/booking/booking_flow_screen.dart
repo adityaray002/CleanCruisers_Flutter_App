@@ -70,6 +70,9 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
     ref.listenManual(requestDraftProvider(widget.serviceId), (_, __) {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // The catalog may have failed at app start (server waking up, no
+      // signal) while Home showed the bundled prices; try again now.
+      if (ref.read(catalogProvider).hasError) ref.invalidate(catalogProvider);
       final p = ref.read(profileProvider);
       final car = widget.initialCar ?? p.car;
       if (car != null) _notifier.setCar(car, p.carModel);
