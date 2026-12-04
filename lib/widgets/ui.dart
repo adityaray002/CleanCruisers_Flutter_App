@@ -496,8 +496,17 @@ class NoticeBox extends StatelessWidget {
   }
 }
 
+/// A short message at the bottom. It always goes away by itself: since
+/// Flutter 3.29 a SnackBar with a button (Undo, Email) stays until tapped
+/// unless `persist` is false. With a button it stays a little longer, so
+/// there is time to tap it.
 void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), action: action));
+    ..showSnackBar(SnackBar(
+      content: Text(text),
+      action: action,
+      persist: false,
+      duration: Duration(seconds: action == null ? 4 : 6),
+    ));
 }
