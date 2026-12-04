@@ -112,11 +112,11 @@ def in_square(inner, s):  # bounding box centred, for square icons (iOS, legacy 
     bx, by = (49.5 + 462) / 2, (58 + 453.5) / 2
     return f'<g transform="translate({256 - bx*s:.1f} {256 - by*s:.1f}) scale({s})">{inner}</g>'
 save('app_icon_small.svg', svg(f'<rect width="512" height="512" fill="{G}"/>' + in_circle(simple(INK, G, W), 200)))
-save('app_icon_launcher.svg', svg(f'<rect width="512" height="512" fill="{G}"/>' + in_square(simple(INK, G, W), 0.80)))
-# Android adaptive icon: transparent; the launcher shows a circle of radius ~171 (72 of 108 dp), keep a little inside it
-save('app_icon_foreground.svg', svg(in_circle(simple(INK, G, W), 158)))
+save('app_icon_launcher.svg', svg(f'<rect width="512" height="512" fill="{G}"/>' + in_square(simple(INK, G, W), 0.86)))
+# Android adaptive icon: transparent; the launcher shows a circle of radius ~171 (72 of 108 dp), the streak tip just stays inside it
+save('app_icon_foreground.svg', svg(in_circle(simple(INK, G, W), 168)))
 save('splash.svg', svg(in_square(simple(INK, W, G), 0.80)))
-save('splash_android12.svg', svg(in_circle(simple(INK, W, G), 158)))
+save('splash_android12.svg', svg(in_circle(simple(INK, W, G), 168)))
 save('logo_horizontal.svg', lockup(full(INK, W, G), INK, GD, None))
 save('logo_horizontal_on_dark.svg', lockup(full(W, INK, G), W, G, None))
 save('logo_horizontal_mono_white.svg', lockup(full(W, MONO, W), W, W, None))
