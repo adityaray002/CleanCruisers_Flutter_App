@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/models.dart';
 import '../providers/api_providers.dart';
+import '../widgets/contact_actions.dart';
 import '../widgets/friend_code.dart';
 import '../widgets/ui.dart';
 
@@ -46,20 +47,42 @@ class ReferralScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpace.lg),
                 Text('Your code',
                     style: AppText.caption.copyWith(color: const Color(0xFFB8C0C7))),
-                Text(r?.code ?? '…',
-                    style: AppText.display.copyWith(
-                        color: Colors.white, letterSpacing: 2)),
+                // Tap the code to copy just the code.
+                Semantics(
+                  button: true,
+                  label: 'Copy your code ${r?.code ?? ''}',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    onTap: r == null
+                        ? null
+                        : () {
+                            Clipboard.setData(ClipboardData(text: r.code));
+                            HapticFeedback.selectionClick();
+                            showMessage(context, 'Code copied');
+                          },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+                      child: Row(children: [
+                        Flexible(
+                          child: Text(r?.code ?? '…',
+                              style: AppText.display.copyWith(
+                                  color: Colors.white, letterSpacing: 2)),
+                        ),
+                        const SizedBox(width: AppSpace.md),
+                        const Icon(Icons.copy_rounded,
+                            size: 22, color: AppColors.brand),
+                      ]),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: AppSpace.md),
                 PrimaryButton(
-                  label: 'Copy invite message',
-                  icon: Icons.copy_rounded,
+                  label: 'Invite on WhatsApp',
+                  icon: Icons.send_rounded,
                   onPressed: r == null
                       ? null
-                      : () {
-                          Clipboard.setData(ClipboardData(text: r.shareText));
-                          showMessage(context,
-                              'Copied. Paste it in WhatsApp to your friend.');
-                        },
+                      : () => shareOnWhatsApp(context, r.shareText),
                 ),
               ]),
             ),

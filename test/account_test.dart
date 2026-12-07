@@ -13,10 +13,13 @@ import 'package:cleancruisers_app/screens/plans_screen.dart';
 import 'package:cleancruisers_app/screens/referral_screen.dart';
 import 'package:cleancruisers_app/screens/wallet_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'fixtures.dart';
 import 'layout_test.dart' show pumpAt;
 
@@ -67,7 +70,42 @@ void main() {
     await pumpAt(t, const ReferralScreen(),
         textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
     await settle(t);
-    expect(find.text((await api.me()).referralCode), findsOneWidget);
+    final myCode = (await api.me()).referralCode;
+    expect(find.text(myCode), findsOneWidget);
+
+    // Tapping the code copies just the code.
+    String? copied;
+    t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await t.tap(find.text(myCode));
+    await settle(t);
+    expect(copied, myCode);
+    expect(find.text('Code copied'), findsOneWidget);
+
+    // WhatsApp opens with the whole invite typed, for any contact.
+    final launcher = _FakeLauncher(opens: true);
+    UrlLauncherPlatform.instance = launcher;
+    await t.tap(find.text('Invite on WhatsApp'));
+    await settle(t);
+    final opened = Uri.parse(launcher.urls.single);
+    expect(opened.host, 'wa.me');
+    expect(opened.path, '/');
+    expect(opened.queryParameters['text'],
+        contains('Enter my code $myCode when you sign up'));
+
+    // Without WhatsApp, the whole invite is copied instead.
+    UrlLauncherPlatform.instance = _FakeLauncher(opens: false);
+    await t.tap(find.text('Invite on WhatsApp'));
+    await settle(t);
+    expect(copied, contains('Enter my code $myCode when you sign up'));
+    expect(find.textContaining('The message is copied'), findsOneWidget);
 
     await t.enterText(find.byType(TextField), 'NOPE123');
     await t.tap(find.text('Add'));
@@ -200,4 +238,24 @@ void main() {
     useServerPrices({});
     expect(bucket.priceFor(CarType.hatchback), 799);
   });
+}
+
+/// Stands in for the phone's link opener: records the links, and says
+/// whether an app opened them.
+class _FakeLauncher extends UrlLauncherPlatform {
+  final bool opens;
+  final urls = <String>[];
+  _FakeLauncher({required this.opens});
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => opens;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    urls.add(url);
+    return opens;
+  }
 }
