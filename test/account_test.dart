@@ -78,6 +78,48 @@ void main() {
     await t.tap(find.text('Add'));
     await settle(t);
     expect(find.textContaining('Code added'), findsOneWidget);
+    // Added once: the box goes away.
+    expect(find.text("Got a friend's code?"), findsNothing);
+  });
+
+  Future<void> toReview(WidgetTester t) async {
+    await t.tap(find.text('Continue').last);
+    await settle(t);
+    await t.tap(find.text('Tmrw'));
+    await settle(t);
+    await t.tap(find.text('11:30 AM'));
+    await settle(t);
+    await t.tap(find.text('Continue').last);
+    await settle(t);
+  }
+
+  testWidgets("Review step: a friend's code before the first wash", (t) async {
+    final api = fixtureApi();
+    api.signIn('9000000001');
+    final friendCode = (await api.me()).referralCode;
+    api.signIn('9876543210');
+    await pumpAt(t, const BookingFlowScreen(serviceId: 'wash-full'),
+        textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
+    await settle(t);
+    await toReview(t);
+    await t.tap(find.text("Friend's code?"));
+    await settle(t);
+    await t.enterText(find.byType(TextField), friendCode);
+    await t.tap(find.text('Add'));
+    await settle(t);
+    expect(find.textContaining('Code added'), findsOneWidget);
+    expect(find.text("Friend's code?"), findsNothing);
+  });
+
+  testWidgets("Review step: no friend's code after the first wash", (t) async {
+    final api = fixtureApi();
+    await fixtureBooking(api, Fx.completed);
+    await pumpAt(t, const BookingFlowScreen(serviceId: 'wash-full'),
+        textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
+    await settle(t);
+    await toReview(t);
+    expect(find.text('Add coupon'), findsOneWidget);
+    expect(find.text("Friend's code?"), findsNothing);
   });
 
   testWidgets('My plans: visits and "Book next visit"', (t) async {

@@ -227,6 +227,7 @@ Coupons the customer can see.
   "isFirstBooking": true,
   "wallet": { "balance": 120, "nextExpiry": { "amount": 50, "on": "2026-12-30" } },
   "referralCode": "RAHUL7Q",
+  "canAddFriendCode": true,
   "activePlans": [ Plan ],
   "lateCancelFeeDue": 0
 }
@@ -235,7 +236,11 @@ Creates the customer on first call after login (and links the `CustomerContact` 
 
 ### `PUT /me`
 Body: `{ "name": "Rahul", "car": { "type": "hatchback", "model": "Swift" }, "referralCode": "PRIYA4X" }`.
-`referralCode` is accepted only once, only before the first booking, and not the customer's own code.
+`referralCode` (a friend's code) is accepted only once, only until the customer's first wash is done
+(a sent or confirmed request doesn't stop it), and not the customer's own code. A wrong code fails the
+whole request with `INVALID_INPUT` (`field: referralCode`) and saves nothing else.
+`canAddFriendCode` in `GET /me` says whether a friend's code can still be added; the app shows the code
+field only when it's true.
 
 ### Addresses
 - `GET /addresses` → `{ "addresses": [ Address & { "id": "AD-1", "isDefault": true } ] }`
@@ -379,6 +384,7 @@ for a visit missed by rain/worker/company) and expiry are done by the server; th
 
 ### `GET /referral`
 `{ "code": "RAHUL7Q", "rewardEach": 100, "joined": 2, "rewarded": 1, "shareText": "…" }`
+`shareText` has the Play Store link and says to enter the code when signing up.
 
 ---
 

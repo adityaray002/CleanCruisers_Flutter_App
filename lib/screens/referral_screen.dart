@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/models.dart';
 import '../providers/api_providers.dart';
+import '../widgets/friend_code.dart';
 import '../widgets/ui.dart';
 
 final referralProvider =
@@ -12,50 +13,12 @@ final referralProvider =
 
 /// Invite a friend (contract §9, owner rule J4): both get ₹100 CleanCredit
 /// after the friend's first completed wash of ₹449 or more. A friend's code
-/// can be added once, before the first booking.
-class ReferralScreen extends ConsumerStatefulWidget {
+/// can be added once, until the first wash is done (the server decides).
+class ReferralScreen extends ConsumerWidget {
   const ReferralScreen({super.key});
 
   @override
-  ConsumerState<ReferralScreen> createState() => _ReferralScreenState();
-}
-
-class _ReferralScreenState extends ConsumerState<ReferralScreen> {
-  final _code = TextEditingController();
-  String? _error;
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
-  Future<void> _addFriendCode() async {
-    final code = _code.text.trim().toUpperCase();
-    if (code.isEmpty || _saving) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await ref.read(apiProvider).updateMe(referralCode: code);
-      ref.invalidate(meProvider);
-      _code.clear();
-      if (mounted) {
-        showMessage(context, 'Code added. You both get ₹100 after your first wash.');
-      }
-    } on ApiException catch (e) {
-      setState(() => _error = e.message);
-    } on Object {
-      setState(() => _error = 'Couldn\'t add the code. Try again.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(referralProvider).valueOrNull;
     final me = ref.watch(meProvider).valueOrNull;
     return Scaffold(
@@ -119,35 +82,14 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                 ]),
               ),
             ],
-            if (me != null && me.isFirstBooking) ...[
+            if (me != null && me.canAddFriendCode) ...[
               const SizedBox(height: AppSpace.xxl),
-              Text('Got a friend\'s code?', style: AppText.h3),
+              Text("Got a friend's code?", style: AppText.h3),
               const SizedBox(height: 2),
-              Text('Add it before your first booking.', style: AppText.small),
+              Text('Add it before your first wash is done.',
+                  style: AppText.small),
               const SizedBox(height: AppSpace.md),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: TextField(
-                    controller: _code,
-                    textCapitalization: TextCapitalization.characters,
-                    onChanged: (_) => setState(() => _error = null),
-                    onSubmitted: (_) => _addFriendCode(),
-                    decoration: InputDecoration(
-                      hintText: 'Friend\'s code',
-                      errorText: _error,
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                SizedBox(
-                  height: 54,
-                  child: OutlinedButton(
-                    onPressed: _saving ? null : _addFriendCode,
-                    child: const Text('Add'),
-                  ),
-                ),
-              ]),
+              const FriendCodeInput(),
             ],
             const SizedBox(height: AppSpace.xxl),
             const NoticeBox(

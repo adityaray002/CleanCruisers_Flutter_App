@@ -4,6 +4,9 @@ const kPhoneDisplay = '+91 89202 30357';
 const kWhatsAppUrl = 'https://wa.me/918920230357';
 const kEmail = 'cleancruisers.in@gmail.com';
 const kWebsite = 'https://cleancruisers.in';
+/// The app's Play Store page (the invite message links to it).
+const kAppStoreLink =
+    'https://play.google.com/store/apps/details?id=com.cleancruisers.in';
 const kAddress =
     'Plot No. 66, Upper Ground Floor A-Block, Bhagwati Garden Road, Uttam Nagar, New Delhi - 110059';
 const kInstagram = 'https://instagram.com/cleancruisers.in';

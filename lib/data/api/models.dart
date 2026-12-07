@@ -1163,6 +1163,10 @@ class Me {
   final int? nextExpiryAmount;
   final DateTime? nextExpiryOn;
   final String referralCode;
+
+  /// A friend's code can still be added: none added yet and the first wash
+  /// isn't done. The server decides; older servers don't send it.
+  final bool canAddFriendCode;
   final List<Plan> activePlans;
   final int lateCancelFeeDue;
 
@@ -1175,6 +1179,7 @@ class Me {
     this.nextExpiryAmount,
     this.nextExpiryOn,
     required this.referralCode,
+    this.canAddFriendCode = false,
     this.activePlans = const [],
     this.lateCancelFeeDue = 0,
   });
@@ -1191,6 +1196,8 @@ class Me {
       nextExpiryAmount: x?['amount'] as int?,
       nextExpiryOn: x == null ? null : parseDateKey(x['on'] as String),
       referralCode: j['referralCode'] as String? ?? '',
+      canAddFriendCode: j['canAddFriendCode'] as bool? ??
+          (j['isFirstBooking'] as bool? ?? true),
       activePlans: _list(j['activePlans'], Plan.fromJson),
       lateCancelFeeDue: j['lateCancelFeeDue'] as int? ?? 0,
     );
@@ -1208,6 +1215,7 @@ class Me {
               : {'amount': nextExpiryAmount, 'on': dateKey(nextExpiryOn!)},
         },
         'referralCode': referralCode,
+        'canAddFriendCode': canAddFriendCode,
         'activePlans': [for (final p in activePlans) p.toJson()],
         'lateCancelFeeDue': lateCancelFeeDue,
       };

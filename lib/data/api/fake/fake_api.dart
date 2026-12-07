@@ -9,6 +9,7 @@
 // be tried on a phone without the real server.
 
 import 'dart:math';
+import '../../../core/constants.dart' show kAppStoreLink;
 
 import '../../../core/pricing.dart';
 import '../../../core/scheduling.dart' show clockLabel, timeRangeLabel;
@@ -454,6 +455,11 @@ class FakeApi implements CleanCruisersApi {
     j.creditUsed = 0;
   }
 
+  /// A friend's code can be added until the first wash is done (the reward
+  /// is given on that wash).
+  bool _hasCompletedWash(String phone) =>
+      _jobs.any((j) => j.phone == phone && j.state == BookingState.completed);
+
   bool _isFirstBooking(String phone, {String? exclude}) => !_jobs.any((j) =>
       j.phone == phone &&
       j.ref != exclude &&
@@ -804,6 +810,7 @@ class FakeApi implements CleanCruisersApi {
       nextExpiryAmount: lots.isEmpty ? null : lots.first.remaining,
       nextExpiryOn: lots.isEmpty ? null : lots.first.expiresOn,
       referralCode: c.referralCode,
+      canAddFriendCode: c.referredBy == null && !_hasCompletedWash(phone),
       activePlans: [
         for (final p in _plans.where((p) => p.phone == phone))
           if (const [PlanState.active, PlanState.pendingFirstVisit].contains(_planView(p).status))
@@ -817,27 +824,29 @@ class FakeApi implements CleanCruisersApi {
   Future<Me> updateMe({String? name, ApiCar? car, String? referralCode}) async {
     final phone = _requirePhone();
     final c = _customer(phone);
-    if (name != null) {
-      if (name.trim().length < 2) {
-        throw const ApiException(ApiCode.invalidInput, 'Please enter your name.', {'field': 'name'});
-      }
-      c.name = name.trim();
+    if (name != null && name.trim().length < 2) {
+      throw const ApiException(ApiCode.invalidInput, 'Please enter your name.', {'field': 'name'});
     }
-    if (car != null) c.car = car;
+    // Checked before anything is saved: a wrong code saves nothing.
+    String? referrer;
     if (referralCode != null && referralCode.trim().isNotEmpty) {
       final code = referralCode.trim().toUpperCase();
       final owner = _customers.values.where((x) => x.referralCode == code).firstOrNull;
       if (c.referredBy != null) {
         throw const ApiException(ApiCode.invalidInput, 'A referral code is already added.', {'field': 'referralCode'});
       }
-      if (_jobs.any((j) => j.phone == phone)) {
-        throw const ApiException(ApiCode.invalidInput, 'Referral codes work before your first booking.', {'field': 'referralCode'});
+      if (_hasCompletedWash(phone)) {
+        throw const ApiException(ApiCode.invalidInput,
+            'Friend codes can only be added before your first wash is done.', {'field': 'referralCode'});
       }
       if (owner == null || owner.phone == phone) {
         throw const ApiException(ApiCode.invalidInput, 'This referral code is not valid.', {'field': 'referralCode'});
       }
-      c.referredBy = owner.phone;
+      referrer = owner.phone;
     }
+    if (name != null) c.name = name.trim();
+    if (car != null) c.car = car;
+    if (referrer != null) c.referredBy = referrer;
     _changed();
     return me();
   }
@@ -1323,7 +1332,8 @@ class FakeApi implements CleanCruisersApi {
       joined: joined.length,
       rewarded: joined.where((x) => x.referralRewarded).length,
       shareText: 'Get your car washed at your doorstep with CleanCruisers. '
-          'Use my code ${c.referralCode} and we both get ₹${settings.referralReward} CleanCredit.',
+          'Download the app: $kAppStoreLink '
+          'Enter my code ${c.referralCode} when you sign up and we both get ₹${settings.referralReward} CleanCredit.',
     );
   }
 

@@ -330,6 +330,40 @@ void main() {
       expect((await api.wallet()).balance, 100);
       expect((await api.referral()).rewarded, 1);
     });
+
+    test('a friend’s code can be added after booking, until the first wash is done', () async {
+      await customer('9000000001');
+      final code = (await api.me()).referralCode;
+      final b = await customer('9000000002');
+      expect((await api.me()).canAddFriendCode, isTrue);
+      await api.createBooking(req(b)); // a request first, the code remembered later
+      expect((await api.me()).canAddFriendCode, isTrue);
+      await api.updateMe(referralCode: code);
+      expect((await api.me()).canAddFriendCode, isFalse);
+    });
+
+    test('no friend’s code once the first wash is done', () async {
+      await customer('9000000001');
+      final code = (await api.me()).referralCode;
+      final b = await customer('9000000002');
+      await completed(req(b));
+      expect((await api.me()).canAddFriendCode, isFalse);
+      await expectCode(api.updateMe(referralCode: code), ApiCode.invalidInput);
+    });
+
+    test('a wrong friend’s code saves nothing else from the same call', () async {
+      await customer('9000000002');
+      final before = (await api.me()).name;
+      await expectCode(api.updateMe(name: 'Priya', referralCode: 'NOPE123'), ApiCode.invalidInput);
+      expect((await api.me()).name, before);
+    });
+
+    test('the invite message has the Play Store link and says when to enter the code', () async {
+      await customer('9000000001');
+      final r = await api.referral();
+      expect(r.shareText, contains('play.google.com/store/apps/details?id=com.cleancruisers.in'));
+      expect(r.shareText, contains('Enter my code ${r.code} when you sign up'));
+    });
   });
 
   group('after booking (contract section 6)', () {

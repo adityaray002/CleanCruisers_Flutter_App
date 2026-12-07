@@ -156,6 +156,9 @@ void main() {
 
     final prefs = await freshPrefs();
     final api = FakeApi();
+    api.signIn('9000000001'); // the friend who shared a code
+    final friendCode = (await api.me()).referralCode;
+    api.signOut();
     final auth = FakeAuthService(api, prefs);
     final container = ProviderContainer(overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
@@ -202,10 +205,21 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Rahul');
     await tester.tap(find.text('Hatchback'));
     await settle();
+    // A wrong friend's code stops here with the reason under the field.
+    final friendField =
+        find.widgetWithText(TextField, "Friend's code (optional)");
+    await tester.enterText(friendField, 'NOPE123');
+    await tester.tap(find.text('Continue'));
+    await settle();
+    expect(at(), '/login/name');
+    expect(find.text('This referral code is not valid.'), findsOneWidget);
+
+    await tester.enterText(friendField, friendCode.toLowerCase());
     await tester.tap(find.text('Continue'));
     await settle();
     expect(at(), '/login/address');
     expect(auth.name, 'Rahul');
+    expect((await api.me()).canAddFriendCode, isFalse); // the code is added
 
     await tester.tap(find.text('Skip, just browsing'));
     await settle();

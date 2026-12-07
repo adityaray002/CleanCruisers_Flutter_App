@@ -7,7 +7,7 @@ import '../../core/format.dart';
 import '../../core/pricing.dart';
 import '../../core/theme.dart';
 import '../../data/api/fake/fake_api.dart' show FakeApi;
-import '../../data/api/models.dart' show ApiCar;
+import '../../data/api/models.dart' show ApiCar, ApiException;
 import '../../data/auth_service.dart';
 import '../../data/business_info.dart';
 import '../../models/address.dart';
@@ -559,6 +559,8 @@ class _NameScreenState extends ConsumerState<NameScreen> {
   late final _model =
       TextEditingController(text: ref.read(profileProvider).carModel);
   late CarType? _car = ref.read(profileProvider).car;
+  final _friendCode = TextEditingController();
+  String? _friendCodeError;
   bool _saving = false;
 
   bool get _valid => _name.text.trim().length >= 2 && _car != null;
@@ -567,6 +569,7 @@ class _NameScreenState extends ConsumerState<NameScreen> {
   void dispose() {
     _name.dispose();
     _model.dispose();
+    _friendCode.dispose();
     super.dispose();
   }
 
@@ -584,13 +587,24 @@ class _NameScreenState extends ConsumerState<NameScreen> {
             car: _car,
             carModel: _model.text.trim(),
           ));
-      // The server keeps the name and car (admin screens, invoices).
+      // The server keeps the name and car (admin screens, invoices), and the
+      // friend's code if one was typed. A wrong code saves nothing.
+      final friendCode = _friendCode.text.trim().toUpperCase();
       await ref.read(apiProvider).updateMe(
-          name: _name.text.trim(), car: ApiCar(_car!, _model.text.trim()));
+          name: _name.text.trim(),
+          car: ApiCar(_car!, _model.text.trim()),
+          referralCode: friendCode.isEmpty ? null : friendCode);
       await auth.saveName(_name.text);
       ref.invalidate(meProvider);
       // On to the address step (the router skips it when it's done already).
       if (mounted) context.go('/login/address');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.details['field'] == 'referralCode') {
+        setState(() => _friendCodeError = e.message);
+      } else {
+        showMessage(context, e.message);
+      }
     } on Object {
       if (mounted) {
         showMessage(context, 'Couldn\'t save. Check your connection.');
@@ -680,6 +694,33 @@ class _NameScreenState extends ConsumerState<NameScreen> {
             ),
           ),
         ),
+        // Hidden only when the server says a code can't be added any more
+        // (a returning customer on a new phone).
+        if (ref.watch(meProvider).valueOrNull?.canAddFriendCode ?? true) ...[
+          const SizedBox(height: AppSpace.xl),
+          Semantics(
+            label: "Friend's code, optional",
+            textField: true,
+            child: TextField(
+              controller: _friendCode,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) {
+                if (_friendCodeError != null) {
+                  setState(() => _friendCodeError = null);
+                }
+              },
+              decoration: InputDecoration(
+                labelText: "Friend's code (optional)",
+                hintText: 'e.g. RAHUL7Q',
+                helperText: 'You both get CleanCredit after your first wash',
+                helperMaxLines: 2,
+                errorText: _friendCodeError,
+                errorMaxLines: 2,
+                prefixIcon: const Icon(Icons.card_giftcard_rounded),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
