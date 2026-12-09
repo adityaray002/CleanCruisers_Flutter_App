@@ -8,6 +8,7 @@ import 'package:cleancruisers_app/core/router.dart';
 import 'package:cleancruisers_app/data/api/fake/fake_api.dart';
 import 'package:cleancruisers_app/data/api/models.dart';
 import 'package:cleancruisers_app/data/auth_service.dart';
+import 'package:cleancruisers_app/models/address.dart';
 import 'package:cleancruisers_app/providers/api_providers.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:flutter/material.dart';
@@ -225,6 +226,75 @@ void main() {
     await settle();
     expect(at(), '/home');
     expect((await api.me()).name, 'Rahul');
+  });
+
+  testWidgets(
+      'Switch number: the next account gets none of the first one’s details',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final prefs = await freshPrefs();
+    final api = FakeApi();
+    final auth = FakeAuthService(api, prefs);
+    final container = ProviderContainer(overrides: [
+      sharedPrefsProvider.overrideWithValue(prefs),
+      fakeApiProvider.overrideWithValue(api),
+      apiProvider.overrideWithValue(api),
+      authServiceProvider.overrideWithValue(auth),
+    ]);
+    addTearDown(container.dispose);
+
+    // Account A, with a saved address (also on the server) and an offer picked.
+    await auth.verifyOtp(const OtpSession(phone: '9000000001'), FakeApi.fakeOtp);
+    await auth.saveName('Asha');
+    await container.read(addressBookProvider.notifier).save(const SavedAddress(
+        id: 'home', label: AddressLabel.home,
+        address: 'B-12, Pocket 3, Janakpuri, near metro'));
+    await container.read(pickedOfferProvider.notifier).pick('FIRST50');
+    await container.read(setupSkippedProvider.notifier).skip();
+    final codeA = (await container.read(meProvider.future)).referralCode;
+
+    final GoRouter router = container.read(routerProvider);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    router.go('/profile');
+    await settle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/profile');
+    await tester.scrollUntilVisible(find.text('Switch number'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Logged in as +91 90000 00001'), findsOneWidget);
+    await tester.tap(find.text('Switch number'));
+    await settle();
+    await tester.tap(find.text('Switch'));
+    await settle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/login');
+
+    // Nothing of A is left on the phone.
+    expect(container.read(addressBookProvider).items, isEmpty);
+    expect(container.read(pickedOfferProvider), isNull);
+    expect(container.read(setupSkippedProvider), isFalse);
+    expect(container.read(profileProvider).name, '');
+
+    // Account B logs in: its own details, and A's address never reaches it.
+    await auth.verifyOtp(const OtpSession(phone: '9000000002'), FakeApi.fakeOtp);
+    await settle();
+    expect((await container.read(meProvider.future)).phone, '9000000002');
+    expect((await container.read(meProvider.future)).referralCode, isNot(codeA));
+    await container.read(addressBookProvider.notifier).restoreFromServer();
+    expect(await api.addresses(), isEmpty);
+    // A's address is still on A's account.
+    api.signIn('9000000001');
+    expect(await api.addresses(), hasLength(1));
   });
 
   testWidgets(

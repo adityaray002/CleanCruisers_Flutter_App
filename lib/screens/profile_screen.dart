@@ -156,6 +156,27 @@ class ProfileScreen extends ConsumerWidget {
                 _SocialChip('LinkedIn', kLinkedIn),
               ]),
               const SizedBox(height: AppSpace.xl),
+              if (ref.watch(authServiceProvider).signedIn) ...[
+                Center(
+                  child: Text(
+                      'Logged in as ${phoneLabel(ref.watch(authServiceProvider).phone ?? '')}',
+                      style: AppText.small),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                OutlinedButton.icon(
+                  onPressed: () => _switchNumber(context, ref),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    foregroundColor: AppColors.primary,
+                    backgroundColor: AppColors.surface,
+                    side: const BorderSide(color: AppColors.border),
+                    textStyle: AppText.bodyStrong,
+                  ),
+                  label: const Text('Switch number'),
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
               if (ref.watch(authServiceProvider).signedIn)
                 OutlinedButton(
                   onPressed: () => _logout(context, ref),
@@ -239,8 +260,31 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
-    await ref.read(profileProvider.notifier).clear();
-    await ref.read(authServiceProvider).signOut();
+    await signOutAndForget(ref);
+  }
+
+  /// Another number on this phone: the same as logging out (this account's
+  /// details leave the phone), then the login screen asks for the number.
+  Future<void> _switchNumber(BuildContext context, WidgetRef ref) async {
+    final now = phoneLabel(ref.read(authServiceProvider).phone ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Switch to another number?'),
+        content: Text("You'll be logged out of $now. Log in with the other "
+            'number and its OTP. Bookings on $now stay safe.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Stay')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Switch')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await signOutAndForget(ref);
   }
 
   /// Test builds only: wipes the fake server's customers and bookings.

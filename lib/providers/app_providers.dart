@@ -80,6 +80,12 @@ class SetupSkippedNotifier extends StateNotifier<bool> {
     state = true;
     await _prefs.setBool(_key, true);
   }
+
+  /// The next account on this phone decides for itself.
+  Future<void> reset() async {
+    state = false;
+    await _prefs.remove(_key);
+  }
 }
 
 /// Coupon the customer tapped "Use" on in CleanCredit. The booking page
@@ -281,4 +287,16 @@ final addressBookProvider =
 
 final setupSkippedProvider = StateNotifierProvider<SetupSkippedNotifier, bool>(
     (ref) => SetupSkippedNotifier(ref.watch(sharedPrefsProvider)));
+
+/// Log out, switch number and delete account all end here: the phone forgets
+/// this account (profile, saved addresses, picked offer, setup choice), so
+/// nothing of it is shown to, or sent to the server for, the next account
+/// that logs in on this phone. Account data on the server is untouched.
+Future<void> signOutAndForget(WidgetRef ref) async {
+  await ref.read(addressBookProvider.notifier).forget();
+  await ref.read(pickedOfferProvider.notifier).pick(null);
+  await ref.read(setupSkippedProvider.notifier).reset();
+  await ref.read(profileProvider.notifier).clear();
+  await ref.read(authServiceProvider).signOut();
+}
 

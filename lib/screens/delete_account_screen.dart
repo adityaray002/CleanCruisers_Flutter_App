@@ -48,12 +48,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     });
     try {
       await ref.read(apiProvider).deleteAccount();
-      // Nothing of this account stays on the phone either.
-      await ref.read(addressBookProvider.notifier).forget();
-      await ref.read(profileProvider.notifier).clear();
       if (mounted) showMessage(context, 'Your account is deleted.');
-      // The router then opens the login screen.
-      await ref.read(authServiceProvider).signOut();
+      // Nothing of this account stays on the phone either; the router then
+      // opens the login screen.
+      await signOutAndForget(ref);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {

@@ -114,5 +114,17 @@ final coverageProvider =
 
 String coverageKey(String line, String? pin) => '$line|${pin ?? ''}';
 
-/// The signed-in customer. Invalidate after login, logout or profile edits.
-final meProvider = FutureProvider<Me>((ref) => ref.watch(apiProvider).me());
+/// The signed-in customer. Loads again on every login, logout or switch of
+/// number (so one account's credit or codes never show for the next);
+/// invalidate after profile edits.
+final meProvider = FutureProvider<Me>((ref) {
+  // Only when the number changes: Firebase also sends an event as soon as
+  // it's listened to, which must not reload (or it would never stop).
+  final auth = ref.watch(authServiceProvider);
+  final phoneAtLoad = auth.phone;
+  final sub = auth.changes.listen((_) {
+    if (auth.phone != phoneAtLoad) ref.invalidateSelf();
+  });
+  ref.onDispose(sub.cancel);
+  return ref.watch(apiProvider).me();
+});
