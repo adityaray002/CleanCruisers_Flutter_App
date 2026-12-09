@@ -466,11 +466,9 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
         ),
     };
 
-    return PopScope(
+    return BackClosesKeyboard(
       canPop: _index == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
+      onBack: _back,
       child: Scaffold(
         backgroundColor: AppColors.bg,
         body: MediaQuery.withClampedTextScaling(

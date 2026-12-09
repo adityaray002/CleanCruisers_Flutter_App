@@ -222,13 +222,11 @@ class _AuthScaffold extends StatelessWidget {
         ),
       ),
     );
-    if (onBack == null) return page;
-    // Android back does the same as the arrow instead of closing the app.
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onBack!();
-      },
+    // Android back closes the keyboard first; then it does the same as the
+    // arrow instead of closing the app.
+    return BackClosesKeyboard(
+      canPop: onBack == null,
+      onBack: onBack,
       child: page,
     );
   }

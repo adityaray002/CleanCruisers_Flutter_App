@@ -361,9 +361,25 @@ void main() {
     expect(at(), '/login');
     expect(appClosed, isFalse);
 
-    // Name step → back asks first; "Stay" keeps it.
+    // Name step with the keyboard open → back only closes the keyboard.
     await logIn();
     expect(at(), '/login/name');
+    await tester.tap(find.byType(TextField).first);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await settle();
+    bool typing() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+    expect(typing(), isTrue);
+    await back();
+    expect(find.text('Use a different number?'), findsNothing);
+    expect(typing(), isFalse);
+    expect(at(), '/login/name');
+    tester.view.resetViewInsets(); // the keyboard has gone down
+    await settle();
+
+    // Name step → back asks first; "Stay" keeps it.
     await back();
     expect(find.text('Use a different number?'), findsOneWidget);
     await tester.tap(find.text('Stay'));

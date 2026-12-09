@@ -67,11 +67,9 @@ class _BackTo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final first = ModalRoute.of(context)?.isFirst ?? false;
-    return PopScope(
+    return BackClosesKeyboard(
       canPop: !first,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go(parent);
-      },
+      onBack: () => context.go(parent),
       child: child,
     );
   }
