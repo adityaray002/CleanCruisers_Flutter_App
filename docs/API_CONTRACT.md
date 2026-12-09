@@ -242,6 +242,13 @@ whole request with `INVALID_INPUT` (`field: referralCode`) and saves nothing els
 `canAddFriendCode` in `GET /me` says whether a friend's code can still be added; the app shows the code
 field only when it's true.
 
+### `DELETE /me`
+Deletes the account (Play Store rule) → `{ "deleted": true }`. The profile, saved addresses, CleanCredit,
+ended plans, the WhatsApp message log and the Firebase login go. Past bookings stay on the server for the
+accounts (GST invoices) but no app account sees them again. Which offers the number used is kept, and
+signing up again with the same number is not a first booking.
+`409 CHANGE_NOT_ALLOWED` while a booking is coming up or a plan is running (the message says to cancel first).
+
 ### Addresses
 - `GET /addresses` → `{ "addresses": [ Address & { "id": "AD-1", "isDefault": true } ] }`
 - `POST /addresses` (body: Address without `line`) → the saved address with `id` and `coverage`

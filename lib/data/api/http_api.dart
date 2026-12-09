@@ -146,6 +146,11 @@ class HttpApi implements CleanCruisersApi {
       }));
 
   @override
+  Future<void> deleteAccount() async {
+    await _call('DELETE', '/me');
+  }
+
+  @override
   Future<List<ApiAddress>> addresses() async {
     final j = await _call('GET', '/addresses');
     return [for (final a in j['addresses'] as List? ?? const []) ApiAddress.fromJson(_m(a))];

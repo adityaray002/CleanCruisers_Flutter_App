@@ -83,6 +83,10 @@ class _Job {
   int creditUsed = 0;
   String? planRecId;
 
+  /// The customer deleted their account: kept for the accounts, hidden from
+  /// every app account.
+  bool accountDeleted = false;
+
   _Job({
     required this.ref,
     required this.phone,
@@ -204,6 +208,7 @@ class FakeApi implements CleanCruisersApi {
     final j = _jobs.where((j) => j.ref == ref && !j.external).firstOrNull;
     if (j == null) throw const ApiException(ApiCode.notFound, 'Booking not found.');
     if (j.phone != phone) throw const ApiException(ApiCode.notYours, 'Booking not found.');
+    if (j.accountDeleted) throw const ApiException(ApiCode.notFound, 'Booking not found.');
     return j;
   }
 
@@ -895,6 +900,31 @@ class FakeApi implements CleanCruisersApi {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    final phone = _requirePhone();
+    if (!_customers.containsKey(phone)) return;
+    if (_jobs.any((j) => j.phone == phone && !j.accountDeleted && j.state.isUpcoming)) {
+      throw const ApiException(ApiCode.changeNotAllowed,
+          'You have a booking coming up. Cancel it first, then delete your account.');
+    }
+    if (_plans.where((p) => p.phone == phone).any((p) =>
+        const [PlanState.active, PlanState.pendingFirstVisit].contains(_planView(p).status))) {
+      throw const ApiException(ApiCode.changeNotAllowed,
+          'Your monthly plan is still running. Cancel it first, then delete your account.');
+    }
+    for (final j in _jobs.where((j) => j.phone == phone)) {
+      j.accountDeleted = true;
+    }
+    _customers.remove(phone);
+    _addresses.remove(phone);
+    _lots.remove(phone);
+    _entries.remove(phone);
+    _plans.removeWhere((p) => p.phone == phone);
+    // _couponUses stays: a one-time offer can't be taken again.
+    _changed();
+  }
+
+  @override
   Future<void> deleteAddress(String id) async {
     final phone = _requirePhone();
     final list = _addresses[phone] ?? [];
@@ -1095,7 +1125,9 @@ class FakeApi implements CleanCruisersApi {
   @override
   Future<List<Booking>> bookings({required bool upcoming}) async {
     final phone = _requirePhone();
-    final list = _jobs.where((j) => !j.external && j.phone == phone && j.state.isUpcoming == upcoming).toList()
+    final list = _jobs
+        .where((j) => !j.external && !j.accountDeleted && j.phone == phone && j.state.isUpcoming == upcoming)
+        .toList()
       ..sort((a, b) => upcoming ? a.startsAt.compareTo(b.startsAt) : b.startsAt.compareTo(a.startsAt));
     return [for (final j in list) _view(j)];
   }
@@ -1455,7 +1487,9 @@ class FakeApi implements CleanCruisersApi {
     if (c.referredBy != null && !c.referralRewarded && firstDone && j.bill.subtotal >= settings.referralMinBill) {
       c.referralRewarded = true;
       _addCredit(j.phone, settings.referralReward, 'referral', 'Referral reward', bookingRef: ref);
-      _addCredit(c.referredBy!, settings.referralReward, 'referral', 'A friend joined with your code');
+      if (_customers.containsKey(c.referredBy)) {
+        _addCredit(c.referredBy!, settings.referralReward, 'referral', 'A friend joined with your code');
+      }
     }
     if (j.planRecId != null) {
       final p = _plans.firstWhere((p) => p.id == j.planRecId);
@@ -1703,6 +1737,7 @@ class FakeApi implements CleanCruisersApi {
               'clientRef': j.clientRef,
               'createdAt': _d(j.createdAt),
               'external': j.external,
+              'accountDeleted': j.accountDeleted,
               'request': j.request.toJson(),
               'serviceId': j.service?.id,
               'date': dateKey(j.date),
@@ -1827,6 +1862,7 @@ class FakeApi implements CleanCruisersApi {
               ..couponCode = m['couponCode'] as String?
               ..creditUsed = m['creditUsed'] as int? ?? 0
               ..planRecId = m['planRecId'] as String?
+              ..accountDeleted = m['accountDeleted'] as bool? ?? false
               ..history.addAll([for (final h in m['history'] as List? ?? const []) StatusEntry.fromJson(_m(h))]);
           }(),
       ]);

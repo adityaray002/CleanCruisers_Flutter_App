@@ -366,6 +366,50 @@ void main() {
     });
   });
 
+  group('deleting the account (contract section 4)', () {
+    test('profile, addresses and credit go; past bookings are hidden, not lost', () async {
+      final a = await customer('9876543210');
+      await api.updateMe(name: 'Rahul');
+      final done = await completed(req(a));
+      expect((await api.wallet()).balance, greaterThan(0));
+      await api.deleteAccount();
+      final me = await api.me();
+      expect(me.name, '');
+      expect(me.walletBalance, 0);
+      expect(await api.addresses(), isEmpty);
+      expect(await api.bookings(upcoming: false), isEmpty);
+      await expectCode(api.booking(done.ref), ApiCode.notFound);
+    });
+
+    test('signing up again doesn’t bring back first-booking offers', () async {
+      final a = await customer('9876543210');
+      await completed(req(a));
+      await api.deleteAccount();
+      expect((await api.me()).isFirstBooking, isFalse);
+      expect((await api.me()).canAddFriendCode, isFalse);
+    });
+
+    test('refused while a booking is coming up', () async {
+      final a = await customer('9876543210');
+      await api.createBooking(req(a));
+      await expectCode(api.deleteAccount(), ApiCode.changeNotAllowed);
+      expect(await api.addresses(), isNotEmpty);
+    });
+
+    test('a friend’s reward doesn’t go to a deleted account', () async {
+      await customer('9000000001');
+      final code = (await api.me()).referralCode;
+      final b = await customer('9000000002');
+      await api.updateMe(referralCode: code);
+      api.signIn('9000000001');
+      await api.deleteAccount();
+      api.signIn('9000000002');
+      await completed(req(b));
+      api.signIn('9000000001');
+      expect((await api.wallet()).balance, 0);
+    });
+  });
+
   group('after booking (contract section 6)', () {
     test('cancelling a request is instant and free', () async {
       final b = await api.createBooking(req(await customer('9876543210')));

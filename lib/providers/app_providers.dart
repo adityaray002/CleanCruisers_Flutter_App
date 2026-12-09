@@ -238,6 +238,13 @@ class AddressBookNotifier extends StateNotifier<AddressBook> {
     }
   }
 
+  /// Forgets the addresses on this phone (account deleted), so they are
+  /// never sent to the next account that logs in here.
+  Future<void> forget() async {
+    state = const AddressBook();
+    await _prefs.remove(_key);
+  }
+
   Future<void> select(String id) async {
     state = AddressBook(items: state.items, selectedId: id);
     await _persist();

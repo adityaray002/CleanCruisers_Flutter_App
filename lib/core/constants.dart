@@ -4,6 +4,10 @@ const kPhoneDisplay = '+91 89202 30357';
 const kWhatsAppUrl = 'https://wa.me/918920230357';
 const kEmail = 'cleancruisers.in@gmail.com';
 const kWebsite = 'https://cleancruisers.in';
+/// Privacy policy and the account deletion page (Play Store needs both).
+const kPrivacyUrl = 'https://cleancruisers.in/privacy-policy';
+const kDeleteAccountUrl = 'https://cleancruisers.in/delete-account';
+
 /// The app's Play Store page (the invite message links to it).
 const kAppStoreLink =
     'https://play.google.com/store/apps/details?id=com.cleancruisers.in';

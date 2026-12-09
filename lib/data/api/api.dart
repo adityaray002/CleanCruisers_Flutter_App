@@ -20,6 +20,10 @@ abstract class CleanCruisersApi {
   // ── Profile (section 4) ─────────────────────────────────────────────────────
   Future<Me> me();
   Future<Me> updateMe({String? name, ApiCar? car, String? referralCode});
+
+  /// Deletes the customer's account (contract §4 `DELETE /me`). Refused with
+  /// CHANGE_NOT_ALLOWED while a booking is coming up or a plan is running.
+  Future<void> deleteAccount();
   Future<List<ApiAddress>> addresses();
   Future<ApiAddress> addAddress(ApiAddress address);
   Future<ApiAddress> updateAddress(ApiAddress address);

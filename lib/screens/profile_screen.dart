@@ -142,6 +142,12 @@ class ProfileScreen extends ConsumerWidget {
                   line: kWebsite.replaceFirst('https://', ''),
                   onTap: () => openLink(context, kWebsite),
                 ),
+                _Row(
+                  icon: Icons.privacy_tip_outlined,
+                  title: 'Privacy policy',
+                  line: 'What we keep and why',
+                  onTap: () => openLink(context, kPrivacyUrl),
+                ),
               ]),
               const SizedBox(height: AppSpace.md),
               const Wrap(spacing: 8, runSpacing: 8, children: [
@@ -161,6 +167,16 @@ class ProfileScreen extends ConsumerWidget {
                     textStyle: AppText.bodyStrong,
                   ),
                   child: const Text('Log out'),
+                ),
+              if (ref.watch(authServiceProvider).signedIn)
+                Center(
+                  child: TextButton(
+                    onPressed: () => context.push('/delete-account'),
+                    style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSubtle,
+                        minimumSize: const Size(0, 44)),
+                    child: const Text('Delete account'),
+                  ),
                 ),
               const SizedBox(height: AppSpace.lg),
               Center(

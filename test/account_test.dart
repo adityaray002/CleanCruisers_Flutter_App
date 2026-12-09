@@ -7,8 +7,10 @@ import 'package:cleancruisers_app/data/api/fake/fake_api.dart';
 import 'package:cleancruisers_app/data/api/models.dart';
 import 'package:cleancruisers_app/models/address.dart';
 import 'package:cleancruisers_app/models/service.dart';
+import 'package:cleancruisers_app/providers/api_providers.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
+import 'package:cleancruisers_app/screens/delete_account_screen.dart';
 import 'package:cleancruisers_app/screens/plans_screen.dart';
 import 'package:cleancruisers_app/screens/referral_screen.dart';
 import 'package:cleancruisers_app/screens/wallet_screen.dart';
@@ -158,6 +160,45 @@ void main() {
     await toReview(t);
     expect(find.text('Add coupon'), findsOneWidget);
     expect(find.text("Friend's code?"), findsNothing);
+  });
+
+  testWidgets('Delete account: refused with a booking coming up', (t) async {
+    final api = fixtureApi();
+    await fixtureBooking(api, Fx.confirmed);
+    await pumpAt(t, const DeleteAccountScreen(),
+        textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
+    await settle(t);
+    expect(find.textContaining('You have a booking coming up'), findsOneWidget);
+    await t.tap(find.text('Delete my account'));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(find.textContaining('Cancel it first'), findsWidgets);
+    expect(await api.addresses(), isNotEmpty); // nothing was deleted
+  });
+
+  testWidgets('Delete account: deletes, forgets the phone copy and logs out', (t) async {
+    final api = fixtureApi();
+    await fixtureBooking(api, Fx.completed);
+    late ProviderContainer c;
+    await pumpAt(t, Consumer(builder: (ctx, ref, _) {
+      c = ProviderScope.containerOf(ctx);
+      return const DeleteAccountScreen();
+    }), textScale: 1.0, saved: {
+      ...profile,
+      'addresses_v1': '{"items":[{"id":"home","label":"home","address":"B-12, Pocket 3, Janakpuri"}],"selectedId":"home"}',
+    }, overrides: fakeOverrides(api));
+    await settle(t);
+    expect(find.textContaining('CleanCredit (₹'), findsOneWidget);
+    await t.tap(find.text('Delete my account'));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(c.read(authServiceProvider).signedIn, isFalse);
+    expect(c.read(addressBookProvider).items, isEmpty);
+    expect(c.read(profileProvider).name, '');
+    api.signIn('9876543210');
+    expect(await api.bookings(upcoming: false), isEmpty);
   });
 
   testWidgets('My plans: visits and "Book next visit"', (t) async {

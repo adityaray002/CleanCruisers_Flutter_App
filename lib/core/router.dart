@@ -18,6 +18,7 @@ import '../screens/home_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/plans_screen.dart';
 import '../screens/profile_screen.dart';
+import '../screens/delete_account_screen.dart';
 import '../screens/referral_screen.dart';
 import '../screens/service_detail_screen.dart';
 import '../screens/services_screen.dart';
@@ -224,6 +225,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/plans',
           builder: (_, __) => const _BackTo('/profile', PlansScreen())),
+      GoRoute(
+          path: '/delete-account',
+          builder: (_, __) =>
+              const _BackTo('/profile', DeleteAccountScreen())),
       GoRoute(
           path: '/referral',
           builder: (_, __) => const _BackTo('/profile', ReferralScreen())),
