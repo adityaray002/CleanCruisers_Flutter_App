@@ -1,7 +1,7 @@
 name: cleancruisers_app
 description: CleanCruisers - Doorstep Car Wash & Detailing App
 publish_to: 'none'
-version: 1.0.0+3
+version: 2.0.0+10
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

@@ -204,7 +204,7 @@ class ProfileScreen extends ConsumerWidget {
                 child: Text(
                     'CleanCruisers'
                     '${kEstablished != null ? ' · serving $kCityLabel since $kEstablished' : ''}'
-                    ' · v1.0.0',
+                    ' · v2.0.0',
                     textAlign: TextAlign.center,
                     style: AppText.caption),
               ),
