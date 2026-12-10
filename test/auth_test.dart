@@ -203,6 +203,21 @@ void main() {
     expect(
         find.text('Enter the OTP'), findsOneWidget); // pushed on top of /login
 
+    // Android's back key hides the keyboard but the field keeps its focus:
+    // tapping the boxes brings the keyboard back.
+    expect(tester.testTextInput.isVisible, isTrue);
+    await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    // Tap inside the first box (not the gap between boxes).
+    final boxes = find
+        .ancestor(
+            of: find.byType(TextField), matching: find.byType(GestureDetector))
+        .first;
+    await tester.tapAt(tester.getTopLeft(boxes) + const Offset(12, 12));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+
     await tester.enterText(find.byType(TextField), '111111');
     await settle();
     expect(find.textContaining('OTP is incorrect'), findsOneWidget);

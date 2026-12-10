@@ -455,7 +455,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       children: [
         // One real field (for paste and SMS autofill) drawn as six boxes.
         GestureDetector(
-          onTap: () => _focus.requestFocus(),
+          // Android's back key hides the keyboard but leaves the field
+          // focused, so asking for focus again does nothing: show it.
+          onTap: () => _focus.hasFocus
+              ? SystemChannels.textInput.invokeMethod<void>('TextInput.show')
+              : _focus.requestFocus(),
           child: Stack(children: [
             Opacity(
               opacity: 0,
