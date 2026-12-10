@@ -20,6 +20,9 @@ final shotsDir = Platform.environment['SHOTS_DIR'] ?? 'build/shots';
 /// with large text.
 final shotWidth =
     double.parse(const String.fromEnvironment('WIDTH', defaultValue: '390'));
+/// Image pixels per screen point: 1 for review, 3 for store screenshots.
+final shotPixelRatio = double.parse(
+    const String.fromEnvironment('PIXEL_RATIO', defaultValue: '1'));
 final shotTextScale = double.parse(
     const String.fromEnvironment('TEXT_SCALE', defaultValue: '1.0'));
 
@@ -76,7 +79,7 @@ Future<void> shoot(WidgetTester tester, String name, Widget screen,
   await tester.runAsync(() async {
     final boundary =
         key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 1);
+    final image = await boundary.toImage(pixelRatio: shotPixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     Directory(shotsDir).createSync(recursive: true);
     File('$shotsDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
