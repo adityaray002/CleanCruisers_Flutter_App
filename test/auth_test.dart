@@ -186,9 +186,18 @@ void main() {
     expect(at(), '/login');
     expect(find.textContaining('the OTP is 123456'), findsOneWidget);
 
+    // Ten digits that can't be an Indian mobile: Get OTP stays off and says why.
+    await tester.enterText(find.byType(TextField), '5123456789');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("That mobile number doesn't look right."), findsOneWidget);
+    await tester.tap(find.text('Get OTP'));
+    await settle();
+    expect(at(), '/login');
+
     await tester.enterText(find.byType(TextField), '9876543210');
     await tester.pump(const Duration(
         seconds: 1)); // the button fades in once the number is valid
+    expect(find.text("That mobile number doesn't look right."), findsNothing);
     await tester.tap(find.text('Get OTP'));
     await settle();
     expect(

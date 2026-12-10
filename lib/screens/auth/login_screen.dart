@@ -319,7 +319,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Container(width: 1, height: 26, color: AppColors.border),
                 ]),
               ),
-              errorText: _error,
+              // Ten digits that can't be an Indian mobile (not 6–9 first):
+              // say why Get OTP stays off.
+              errorText: _error ??
+                  (_phone.text.trim().length == 10 && !_valid
+                      ? "That mobile number doesn't look right."
+                      : null),
               errorMaxLines: 3,
             ),
           ),
