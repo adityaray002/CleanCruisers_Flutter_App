@@ -7,7 +7,8 @@ import '../../core/scheduling.dart' show clockLabel;
 import '../../core/theme.dart';
 import '../../data/api/models.dart';
 import '../../data/business_info.dart';
-import '../../models/booking.dart' show withParking;
+import '../../models/address.dart';
+import '../../models/booking.dart' show pincodeOf, withParking;
 import '../../models/service.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/app_providers.dart';
@@ -302,6 +303,18 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
   Widget build(BuildContext context) {
     final display = _display;
     if (display == null) return _notFound();
+    // Outside the area we serve: say so now, not after a time is picked.
+    final where = ref.watch(addressBookProvider).selected;
+    if (where != null) {
+      final coverage = addressCoverage(ref, where);
+      if (coverage == Coverage.notCovered) return _notServed(where);
+      // An older address without a pincode or map pin: ask for the pincode.
+      if (coverage == Coverage.unverified &&
+          where.pin == null &&
+          pincodeOf(where.address) == null) {
+        return _needPincode(where);
+      }
+    }
     final catalog = ref.watch(catalogProvider);
     final config = ref.watch(apiConfigProvider).valueOrNull;
     return catalog.when(
@@ -331,6 +344,49 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
       },
     );
   }
+
+  Widget _notServed(SavedAddress where) => Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: SingleChildScrollView(
+            child: EmptyState(
+              icon: Icons.wrong_location_outlined,
+              title: 'We\'re not in this area yet',
+              message: 'We can\'t wash a car at this address yet. Pick an '
+                  'address in $kCityLabel, or ask us to tell you when we '
+                  'launch there.',
+              action: Column(children: [
+                PrimaryButton(
+                    label: 'Change address',
+                    icon: Icons.edit_location_alt_outlined,
+                    onPressed: () => showAddressSheet(context, ref)),
+                const SizedBox(height: AppSpace.sm),
+                TextButton(
+                    onPressed: () => context.go('/home'),
+                    child: const Text('Notify me when we launch')),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  Widget _needPincode(SavedAddress where) => Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: SingleChildScrollView(
+            child: EmptyState(
+              icon: Icons.pin_drop_outlined,
+              title: 'Add your pincode',
+              message: 'So we can check that we wash cars at '
+                  '${addressLabelNames[where.label]} before you pick a time.',
+              action: PrimaryButton(
+                  label: 'Add pincode',
+                  onPressed: () =>
+                      showAddressForm(context, ref, existing: where)),
+            ),
+          ),
+        ),
+      );
 
   Widget _flow(CarService display, CatalogService service, int windowDays) {
     final d = ref.watch(requestDraftProvider(widget.serviceId));

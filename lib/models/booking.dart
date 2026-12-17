@@ -71,11 +71,28 @@ String composeAddress(Map<String, String> parts) {
   if (flat.isEmpty || area.length < 3) return '';
   final landmark = part('landmark')
       .replaceFirst(RegExp(r'^near\s+', caseSensitive: false), '');
-  final line = [flat, if (part('building').isNotEmpty) part('building'), area]
-      .join(', ');
+  final pin = part('pincode');
+  final areaPin =
+      isPincode(pin) && !area.endsWith(pin) ? '$area $pin' : area;
+  final line =
+      [flat, if (part('building').isNotEmpty) part('building'), areaPin]
+          .join(', ');
   return withParking(
       landmark.isEmpty ? line : '$line, near $landmark', parts['parking']);
 }
+
+/// A 6-digit Indian pincode?
+bool isPincode(String s) => RegExp(r'^[1-9]\d{5}$').hasMatch(s.trim());
+
+/// "Janakpuri 110058" → ("Janakpuri", "110058"); no pincode → (area, '').
+(String, String) splitPincode(String area) {
+  final m = RegExp(r'^(.*?)[\s,-]*\b([1-9]\d{5})$').firstMatch(area.trim());
+  return m == null ? (area.trim(), '') : (m.group(1)!.trim(), m.group(2)!);
+}
+
+/// The pincode inside an address line, if any.
+String? pincodeOf(String address) =>
+    RegExp(r'\b[1-9]\d{5}\b').firstMatch(withParking(address, null))?.group(0);
 
 /// [address] with its parking note replaced by [parking] (or removed).
 String withParking(String address, String? parking) {

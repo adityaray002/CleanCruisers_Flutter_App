@@ -395,6 +395,18 @@ for a visit missed by rain/worker/company) and expiry are done by the server; th
 
 ---
 
+## 9b. Outside the served area: "Notify me when we launch"
+
+Home shows "We're not in your area yet" when the selected address is `notCovered`, with this button. One entry per customer; asking again moves it. Removed with the account.
+
+### `GET /launch-interest`
+→ `{ "registered": bool, "pincode": "400001" | null, "area": "Colaba" | null, "at": iso | null }`
+
+### `POST /launch-interest`
+Body: `{ "pincode"?: "400001", "area": "Colaba", "lat"?: number, "lng"?: number }`. A 6-digit pincode or a map pin is needed (`INVALID_INPUT` otherwise). → the same shape as `GET`.
+
+The admin sees the waiting areas (people per pincode) in ShineStaff → App customers → Waiting areas.
+
 ## 10. What WhatsApp sends (server side, for reference)
 
 From the CleanCruisers number, using approved templates. The app never sends these.

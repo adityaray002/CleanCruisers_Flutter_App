@@ -1369,6 +1369,29 @@ class FakeApi implements CleanCruisersApi {
     );
   }
 
+  /// "Notify me when we launch", per phone (kept for this run only).
+  final Map<String, LaunchInterest> launchInterests = {};
+
+  @override
+  Future<LaunchInterest> launchInterest() async =>
+      launchInterests[_requirePhone()] ?? const LaunchInterest(registered: false);
+
+  @override
+  Future<LaunchInterest> notifyOnLaunch(
+      {String? pincode, String area = '', double? lat, double? lng}) async {
+    final phone = _requirePhone();
+    final pin = (pincode ?? '').trim();
+    if (pin.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(pin)) {
+      throw const ApiException(ApiCode.invalidInput, 'Enter a 6-digit pincode.', {'field': 'pincode'});
+    }
+    if (pin.isEmpty && (lat == null || lng == null)) {
+      throw const ApiException(
+          ApiCode.invalidInput, 'Add your pincode or use your location first.', {'field': 'pincode'});
+    }
+    return launchInterests[phone] =
+        LaunchInterest(registered: true, pincode: pin.isEmpty ? null : pin, area: area.trim());
+  }
+
   // ════════════════════════════════════════════════════════════════════════════
   // Admin and worker actions (what ShineStaff does). Test builds and tests only.
   // ════════════════════════════════════════════════════════════════════════════

@@ -137,6 +137,24 @@ void main() {
     await next(t);
   });
   both('onboard_address', const AddressScreen(), 1000);
+  // Outside the area we serve (Mumbai pincode).
+  const notLive = {
+    'profile_v1': '{"name":"Rahul Sharma","phone":"9876543210",'
+        '"address":"Flat 4, Sea View, Colaba 400001","car":"hatchback","carModel":"White Swift"}'
+  };
+  final nl = fixtureApi();
+  both('home_not_live', const HomeScreen(), 1100,
+      prefs: notLive, overrides: fakeOverrides(nl));
+  both('book_not_live', const BookingFlowScreen(serviceId: 'wash-full'), 800,
+      prefs: notLive, overrides: fakeOverrides(fixtureApi()));
+  both('address_pincode', const AddressScreen(), 1200,
+      overrides: fakeOverrides(fixtureApi()),
+      interact: (t) async {
+        await t.enterText(find.widgetWithText(TextField, 'Area / society'), 'Sector 15, Noida');
+        await t.enterText(find.widgetWithText(TextField, 'Pincode'), '201301');
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pump(const Duration(milliseconds: 300));
+      });
   final sentApi = fixtureApi();
   both(
       'sent',

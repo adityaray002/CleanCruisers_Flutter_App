@@ -65,4 +65,11 @@ abstract class CleanCruisersApi {
     required SlotPick firstVisit,
   });
   Future<Referral> referral();
+
+  // ── Outside the served area (section 9b) ────────────────────────────────────
+  Future<LaunchInterest> launchInterest();
+
+  /// "Notify me when we launch": needs a pincode or a map pin.
+  Future<LaunchInterest> notifyOnLaunch(
+      {String? pincode, String area = '', double? lat, double? lng});
 }

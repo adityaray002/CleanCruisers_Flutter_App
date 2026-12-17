@@ -1277,3 +1277,24 @@ class Availability {
         'closedReason': closedReason,
       };
 }
+
+
+/// "Notify me when we launch" (contract §9b `/launch-interest`): has this
+/// customer, outside the served area, asked to be told when we start there?
+class LaunchInterest {
+  final bool registered;
+  final String? pincode, area;
+  const LaunchInterest({required this.registered, this.pincode, this.area});
+
+  factory LaunchInterest.fromJson(Map<String, dynamic> j) => LaunchInterest(
+        registered: j['registered'] as bool? ?? false,
+        pincode: j['pincode'] as String?,
+        area: j['area'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'registered': registered,
+        'pincode': pincode,
+        'area': area,
+      };
+}
