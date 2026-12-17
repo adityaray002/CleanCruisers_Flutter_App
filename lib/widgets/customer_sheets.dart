@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -66,9 +67,12 @@ class _AddressFormState extends ConsumerState<AddressForm> {
     } else {
       _parkingType = 'Basement';
     }
+    final (area, pincode) = splitPincode(parts['area'] ?? '');
     _c = {
-      for (final k in const ['flat', 'area', 'landmark'])
+      for (final k in const ['flat', 'landmark'])
         k: TextEditingController(text: parts[k] ?? ''),
+      'area': TextEditingController(text: area),
+      'pincode': TextEditingController(text: pincode),
       'parking': TextEditingController(
           text: parking
               .replaceAll(
@@ -110,12 +114,18 @@ class _AddressFormState extends ConsumerState<AddressForm> {
     super.dispose();
   }
 
+  String get _pincode => (_c['pincode']?.text ?? '').trim();
+
   void _emit() {
-    final base = composeAddress({
-      'flat': _c['flat']?.text ?? '',
-      'area': _c['area']?.text ?? '',
-      'landmark': _c['landmark']?.text ?? '',
-    });
+    // A 6-digit pincode is needed: it tells at once whether we serve there.
+    final base = isPincode(_pincode)
+        ? composeAddress({
+            'flat': _c['flat']?.text ?? '',
+            'area': _c['area']?.text ?? '',
+            'pincode': _pincode,
+            'landmark': _c['landmark']?.text ?? '',
+          })
+        : '';
     final pText = _c['parking']?.text.trim() ?? '';
     final fullParking = _parkingType == 'Open Sky'
         ? (pText.isEmpty ? 'Open Driveway' : 'Open Driveway · $pText')
@@ -158,7 +168,10 @@ class _AddressFormState extends ConsumerState<AddressForm> {
   }
 
   Widget _field(String key, String label, IconData icon,
-          {String? hint, bool last = false, bool autofocus = false}) =>
+          {String? hint,
+          bool last = false,
+          bool autofocus = false,
+          bool digits = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.md),
         child: Semantics(
@@ -167,8 +180,19 @@ class _AddressFormState extends ConsumerState<AddressForm> {
           child: TextField(
             controller: _c[key],
             autofocus: autofocus,
-            onChanged: (_) => _emit(),
-            textCapitalization: TextCapitalization.words,
+            onChanged: (_) {
+              _emit();
+              if (digits) setState(() {}); // the coverage check below
+            },
+            keyboardType: digits ? TextInputType.number : null,
+            inputFormatters: digits
+                ? [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ]
+                : null,
+            textCapitalization:
+                digits ? TextCapitalization.none : TextCapitalization.words,
             textInputAction: last ? TextInputAction.done : TextInputAction.next,
             decoration: InputDecoration(
               labelText: label,
@@ -319,18 +343,24 @@ class _AddressFormState extends ConsumerState<AddressForm> {
       const SizedBox(height: 8),
       _field('area', 'Area / society', Icons.apartment_rounded,
           hint: 'e.g. DLF Phase 5, Gurugram'),
+      _field('pincode', 'Pincode', Icons.pin_drop_outlined,
+          hint: '6 digits, e.g. 110058', digits: true),
+      _CoverageHint(
+        hasPincode: isPincode(_pincode),
+        coverage: isPincode(_pincode) || _pin != null
+            ? ref
+                    .watch(coverageProvider(coverageKey(
+                        isPincode(_pincode) ? _pincode : '', _pin)))
+                    .valueOrNull ??
+                Coverage.unverified
+            : Coverage.unverified,
+      ),
+      const SizedBox(height: AppSpace.md),
       _field('flat', 'House / flat no.', Icons.home_outlined,
           hint: 'e.g. Tower 3, Flat 402', autofocus: widget.autofocus),
       _field(
           'landmark', 'Nearby Gate / Landmark (optional)', Icons.place_outlined,
           hint: 'e.g. near gate 2 entry', last: true),
-      const SizedBox(height: 4),
-      _CoverageHint(
-        coverage: ref.watch(coverageProvider(coverageKey(
-                    [_c['area']?.text ?? '', _c['landmark']?.text ?? ''].join(' '),
-                    _pin))).valueOrNull ??
-            Coverage.unverified,
-      ),
     ]);
   }
 }
@@ -339,7 +369,8 @@ class _AddressFormState extends ConsumerState<AddressForm> {
 /// finds out only after picking a service and a slot.
 class _CoverageHint extends StatelessWidget {
   final Coverage coverage;
-  const _CoverageHint({required this.coverage});
+  final bool hasPincode;
+  const _CoverageHint({required this.coverage, required this.hasPincode});
 
   @override
   Widget build(BuildContext context) {
@@ -353,7 +384,8 @@ class _CoverageHint extends StatelessWidget {
           const NoticeBox(
             icon: Icons.wrong_location_outlined,
             warning: true,
-            text: 'We don\'t serve this spot yet. You can still look around.',
+            text: 'We\'re not in this area yet. You can still save it, and '
+                'we\'ll show you how to know when we launch here.',
           ),
           TextButton.icon(
             onPressed: () => openWhatsApp(context,
@@ -368,8 +400,11 @@ class _CoverageHint extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-                'We serve ${kServiceAreas.take(5).join(', ')} and nearby '
-                'areas in $kCityLabel.',
+                hasPincode
+                    ? 'Checking if we serve this pincode…'
+                    : 'Add your pincode to check that we serve there. We '
+                        'serve ${kServiceAreas.take(5).join(', ')} and nearby '
+                        'areas in $kCityLabel.',
                 style: AppText.caption),
           ),
         ]);

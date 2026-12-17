@@ -496,8 +496,49 @@ class NoticeBox extends StatelessWidget {
   }
 }
 
+/// A short message at the bottom. It always goes away by itself: since
+/// Flutter 3.29 a SnackBar with a button (Undo, Email) stays until tapped
+/// unless `persist` is false. With a button it stays a little longer, so
+/// there is time to tap it.
 void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), action: action));
+    ..showSnackBar(SnackBar(
+      content: Text(text),
+      action: action,
+      persist: false,
+      duration: Duration(seconds: action == null ? 4 : 6),
+    ));
+}
+
+/// Android back with the keyboard open closes the keyboard and nothing else;
+/// the next back does [onBack] (or leaves the screen when [canPop]). Some
+/// phones (Android 13+ with predictive back) send back to the app even while
+/// the keyboard is up, which used to open dialogs or leave forms.
+class BackClosesKeyboard extends StatelessWidget {
+  /// Back may leave the screen (when the keyboard is closed).
+  final bool canPop;
+
+  /// What back does instead when [canPop] is false and the keyboard is closed.
+  final VoidCallback? onBack;
+  final Widget child;
+  const BackClosesKeyboard(
+      {super.key, this.canPop = true, this.onBack, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      canPop: canPop && !keyboard,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          return;
+        }
+        onBack?.call();
+      },
+      child: child,
+    );
+  }
 }

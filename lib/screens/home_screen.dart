@@ -19,6 +19,7 @@ import '../widgets/contact_actions.dart';
 import '../widgets/customer_sheets.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui.dart';
+import 'home_not_live.dart';
 
 /// Home (v4, one photo style like the big home-service apps). Top to bottom:
 /// 1. a green band: where the car is parked ("Home ⌄" and the address), car
@@ -87,6 +88,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             .where((o) => o.conditions.contains('First booking only'))
             .firstOrNull
         : null;
+
+    // Outside the area we serve: say so at once, before any service or time
+    // is picked (unless a booking is already on its way).
+    final sel = ref.watch(addressBookProvider).selected;
+    if (live == null &&
+        sel != null &&
+        addressCoverage(ref, sel) == Coverage.notCovered) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.overlayDark
+            .copyWith(statusBarColor: Colors.transparent),
+        child: NotLiveHome(address: sel),
+      );
+    }
 
     final list = ListView(
       controller: _scroll,

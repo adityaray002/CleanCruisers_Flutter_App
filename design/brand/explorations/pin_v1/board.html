@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>CleanCruisers logo</title>
+<style>
+  body { margin: 0; background: #EEF1F4; font: 600 15px system-ui, sans-serif; color: #4B5563; }
+  .board { width: 1400px; padding: 40px; box-sizing: border-box; display: grid;
+           grid-template-columns: 1fr 1fr 1fr; gap: 28px; }
+  .cell { background: #fff; border-radius: 20px; padding: 24px; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; gap: 14px; min-height: 320px; }
+  .dark { background: #0B0F10; color: #9CA3AF; }
+  .wide { grid-column: span 3; min-height: 220px; }
+  .two { grid-column: span 2; }
+  .icon { border-radius: 22%; overflow: hidden; display: block; }
+  .row { display: flex; gap: 22px; align-items: center; }
+  .phone { background: #1F2937; border-radius: 18px; padding: 18px; display: grid;
+           grid-template-columns: repeat(4, 48px); gap: 18px; }
+  .phone div { width: 48px; height: 48px; border-radius: 12px; background: #374151; }
+  .label { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  .shirt { width: 260px; height: 220px; background: #14532D; border-radius: 40px 40px 16px 16px;
+           display: flex; align-items: center; justify-content: center; }
+</style></head>
+<body><div class="board">
+  <div class="cell"><img src="symbol.svg" width="260"><span class="label">Symbol</span></div>
+  <div class="cell"><div class="row">
+      <img class="icon" src="app_icon_green.svg" width="150">
+      <img class="icon" src="app_icon_dark.svg" width="150"></div>
+    <span class="label">App icon</span></div>
+  <div class="cell dark"><div class="phone">
+      <div></div><img class="icon" src="app_icon_green.svg" width="48"><div></div><div></div>
+      <div></div><div></div><img class="icon" src="app_icon_dark.svg" width="48"><div></div></div>
+    <span class="label">At 48 px, on a home screen</span></div>
+  <div class="cell wide"><img src="logo_horizontal.svg" height="130"></div>
+  <div class="cell wide dark"><img src="logo_horizontal_on_dark.svg" height="130"></div>
+  <div class="cell"><div class="row">
+      <img src="symbol_mono_ink.svg" width="120"><img src="symbol.svg" width="64"><img src="symbol.svg" width="32"><img src="symbol.svg" width="20"></div>
+    <span class="label">One colour · small sizes</span></div>
+  <div class="cell"><div class="shirt"><img src="logo_horizontal_mono_white.svg" width="200"></div>
+    <span class="label">One colour on a T-shirt</span></div>
+  <div class="cell dark"><img src="symbol_mono_white.svg" width="150"><span class="label">White on dark</span></div>
+</div></body></html>

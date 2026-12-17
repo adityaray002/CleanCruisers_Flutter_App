@@ -2,6 +2,7 @@ import 'package:cleancruisers_app/core/format.dart';
 import 'package:cleancruisers_app/core/pricing.dart';
 import 'package:cleancruisers_app/data/api/models.dart' show ApiCar, SlotPick;
 import 'package:cleancruisers_app/screens/plans_screen.dart';
+import 'package:cleancruisers_app/screens/delete_account_screen.dart';
 import 'package:cleancruisers_app/screens/referral_screen.dart';
 import 'package:cleancruisers_app/core/theme.dart';
 import 'package:cleancruisers_app/data/api/fake/fake_api.dart';
@@ -201,6 +202,7 @@ void main() {
       ('Offers (with credit)', const WalletScreen()),
       ('Invite a friend', const ReferralScreen()),
       ('My plans', const PlansScreen()),
+      ('Delete account', const DeleteAccountScreen()),
     ]) {
       testWidgets('$name has no overflow at text scale $scale', (tester) async {
         final api = fixtureApi();

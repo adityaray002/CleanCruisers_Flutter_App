@@ -9,6 +9,7 @@
 // be tried on a phone without the real server.
 
 import 'dart:math';
+import '../../../core/constants.dart' show kAppStoreLink;
 
 import '../../../core/pricing.dart';
 import '../../../core/scheduling.dart' show clockLabel, timeRangeLabel;
@@ -81,6 +82,10 @@ class _Job {
   String? couponCode;
   int creditUsed = 0;
   String? planRecId;
+
+  /// The customer deleted their account: kept for the accounts, hidden from
+  /// every app account.
+  bool accountDeleted = false;
 
   _Job({
     required this.ref,
@@ -203,6 +208,7 @@ class FakeApi implements CleanCruisersApi {
     final j = _jobs.where((j) => j.ref == ref && !j.external).firstOrNull;
     if (j == null) throw const ApiException(ApiCode.notFound, 'Booking not found.');
     if (j.phone != phone) throw const ApiException(ApiCode.notYours, 'Booking not found.');
+    if (j.accountDeleted) throw const ApiException(ApiCode.notFound, 'Booking not found.');
     return j;
   }
 
@@ -453,6 +459,11 @@ class FakeApi implements CleanCruisersApi {
     _addCredit(j.phone, j.creditUsed, 'returned', 'Returned from ${j.ref}', bookingRef: j.ref);
     j.creditUsed = 0;
   }
+
+  /// A friend's code can be added until the first wash is done (the reward
+  /// is given on that wash).
+  bool _hasCompletedWash(String phone) =>
+      _jobs.any((j) => j.phone == phone && j.state == BookingState.completed);
 
   bool _isFirstBooking(String phone, {String? exclude}) => !_jobs.any((j) =>
       j.phone == phone &&
@@ -804,6 +815,7 @@ class FakeApi implements CleanCruisersApi {
       nextExpiryAmount: lots.isEmpty ? null : lots.first.remaining,
       nextExpiryOn: lots.isEmpty ? null : lots.first.expiresOn,
       referralCode: c.referralCode,
+      canAddFriendCode: c.referredBy == null && !_hasCompletedWash(phone),
       activePlans: [
         for (final p in _plans.where((p) => p.phone == phone))
           if (const [PlanState.active, PlanState.pendingFirstVisit].contains(_planView(p).status))
@@ -817,27 +829,29 @@ class FakeApi implements CleanCruisersApi {
   Future<Me> updateMe({String? name, ApiCar? car, String? referralCode}) async {
     final phone = _requirePhone();
     final c = _customer(phone);
-    if (name != null) {
-      if (name.trim().length < 2) {
-        throw const ApiException(ApiCode.invalidInput, 'Please enter your name.', {'field': 'name'});
-      }
-      c.name = name.trim();
+    if (name != null && name.trim().length < 2) {
+      throw const ApiException(ApiCode.invalidInput, 'Please enter your name.', {'field': 'name'});
     }
-    if (car != null) c.car = car;
+    // Checked before anything is saved: a wrong code saves nothing.
+    String? referrer;
     if (referralCode != null && referralCode.trim().isNotEmpty) {
       final code = referralCode.trim().toUpperCase();
       final owner = _customers.values.where((x) => x.referralCode == code).firstOrNull;
       if (c.referredBy != null) {
         throw const ApiException(ApiCode.invalidInput, 'A referral code is already added.', {'field': 'referralCode'});
       }
-      if (_jobs.any((j) => j.phone == phone)) {
-        throw const ApiException(ApiCode.invalidInput, 'Referral codes work before your first booking.', {'field': 'referralCode'});
+      if (_hasCompletedWash(phone)) {
+        throw const ApiException(ApiCode.invalidInput,
+            'Friend codes can only be added before your first wash is done.', {'field': 'referralCode'});
       }
       if (owner == null || owner.phone == phone) {
         throw const ApiException(ApiCode.invalidInput, 'This referral code is not valid.', {'field': 'referralCode'});
       }
-      c.referredBy = owner.phone;
+      referrer = owner.phone;
     }
+    if (name != null) c.name = name.trim();
+    if (car != null) c.car = car;
+    if (referrer != null) c.referredBy = referrer;
     _changed();
     return me();
   }
@@ -883,6 +897,31 @@ class FakeApi implements CleanCruisersApi {
     list[i] = saved;
     _changed();
     return saved;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final phone = _requirePhone();
+    if (!_customers.containsKey(phone)) return;
+    if (_jobs.any((j) => j.phone == phone && !j.accountDeleted && j.state.isUpcoming)) {
+      throw const ApiException(ApiCode.changeNotAllowed,
+          'You have a booking coming up. Cancel it first, then delete your account.');
+    }
+    if (_plans.where((p) => p.phone == phone).any((p) =>
+        const [PlanState.active, PlanState.pendingFirstVisit].contains(_planView(p).status))) {
+      throw const ApiException(ApiCode.changeNotAllowed,
+          'Your monthly plan is still running. Cancel it first, then delete your account.');
+    }
+    for (final j in _jobs.where((j) => j.phone == phone)) {
+      j.accountDeleted = true;
+    }
+    _customers.remove(phone);
+    _addresses.remove(phone);
+    _lots.remove(phone);
+    _entries.remove(phone);
+    _plans.removeWhere((p) => p.phone == phone);
+    // _couponUses stays: a one-time offer can't be taken again.
+    _changed();
   }
 
   @override
@@ -1086,7 +1125,9 @@ class FakeApi implements CleanCruisersApi {
   @override
   Future<List<Booking>> bookings({required bool upcoming}) async {
     final phone = _requirePhone();
-    final list = _jobs.where((j) => !j.external && j.phone == phone && j.state.isUpcoming == upcoming).toList()
+    final list = _jobs
+        .where((j) => !j.external && !j.accountDeleted && j.phone == phone && j.state.isUpcoming == upcoming)
+        .toList()
       ..sort((a, b) => upcoming ? a.startsAt.compareTo(b.startsAt) : b.startsAt.compareTo(a.startsAt));
     return [for (final j in list) _view(j)];
   }
@@ -1323,8 +1364,32 @@ class FakeApi implements CleanCruisersApi {
       joined: joined.length,
       rewarded: joined.where((x) => x.referralRewarded).length,
       shareText: 'Get your car washed at your doorstep with CleanCruisers. '
-          'Use my code ${c.referralCode} and we both get ₹${settings.referralReward} CleanCredit.',
+          'Download the app: $kAppStoreLink '
+          'Enter my code ${c.referralCode} when you sign up and we both get ₹${settings.referralReward} CleanCredit.',
     );
+  }
+
+  /// "Notify me when we launch", per phone (kept for this run only).
+  final Map<String, LaunchInterest> launchInterests = {};
+
+  @override
+  Future<LaunchInterest> launchInterest() async =>
+      launchInterests[_requirePhone()] ?? const LaunchInterest(registered: false);
+
+  @override
+  Future<LaunchInterest> notifyOnLaunch(
+      {String? pincode, String area = '', double? lat, double? lng}) async {
+    final phone = _requirePhone();
+    final pin = (pincode ?? '').trim();
+    if (pin.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(pin)) {
+      throw const ApiException(ApiCode.invalidInput, 'Enter a 6-digit pincode.', {'field': 'pincode'});
+    }
+    if (pin.isEmpty && (lat == null || lng == null)) {
+      throw const ApiException(
+          ApiCode.invalidInput, 'Add your pincode or use your location first.', {'field': 'pincode'});
+    }
+    return launchInterests[phone] =
+        LaunchInterest(registered: true, pincode: pin.isEmpty ? null : pin, area: area.trim());
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -1445,7 +1510,9 @@ class FakeApi implements CleanCruisersApi {
     if (c.referredBy != null && !c.referralRewarded && firstDone && j.bill.subtotal >= settings.referralMinBill) {
       c.referralRewarded = true;
       _addCredit(j.phone, settings.referralReward, 'referral', 'Referral reward', bookingRef: ref);
-      _addCredit(c.referredBy!, settings.referralReward, 'referral', 'A friend joined with your code');
+      if (_customers.containsKey(c.referredBy)) {
+        _addCredit(c.referredBy!, settings.referralReward, 'referral', 'A friend joined with your code');
+      }
     }
     if (j.planRecId != null) {
       final p = _plans.firstWhere((p) => p.id == j.planRecId);
@@ -1693,6 +1760,7 @@ class FakeApi implements CleanCruisersApi {
               'clientRef': j.clientRef,
               'createdAt': _d(j.createdAt),
               'external': j.external,
+              'accountDeleted': j.accountDeleted,
               'request': j.request.toJson(),
               'serviceId': j.service?.id,
               'date': dateKey(j.date),
@@ -1817,6 +1885,7 @@ class FakeApi implements CleanCruisersApi {
               ..couponCode = m['couponCode'] as String?
               ..creditUsed = m['creditUsed'] as int? ?? 0
               ..planRecId = m['planRecId'] as String?
+              ..accountDeleted = m['accountDeleted'] as bool? ?? false
               ..history.addAll([for (final h in m['history'] as List? ?? const []) StatusEntry.fromJson(_m(h))]);
           }(),
       ]);

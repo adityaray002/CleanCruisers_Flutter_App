@@ -51,3 +51,8 @@ android/key.properties
 chrome_temp/
 scratch/
 flutter_01.png
+
+# Firebase app config for builds (--dart-define-from-file); kept out of git.
+/dart_defines/
+google-services.json
+GoogleService-Info.plist

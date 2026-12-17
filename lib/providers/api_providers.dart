@@ -63,7 +63,34 @@ final Provider<AuthService> authServiceProvider = Provider<AuthService>((ref) {
 
 final apiConfigProvider = FutureProvider<ApiConfig>((ref) => ref.watch(apiProvider).config());
 
-final catalogProvider = FutureProvider<Catalog>((ref) => ref.watch(apiProvider).catalog());
+/// The server's services and prices. Loaded once at start, so a single
+/// failed try (a server still waking up, a weak signal) used to stick until
+/// the customer tapped "Try again"; it now retries a few times first.
+final catalogProvider = FutureProvider<Catalog>((ref) {
+  final api = ref.watch(apiProvider);
+  // A build made without a server address fails the same way every time.
+  if (api is HttpApi && api.baseUrl.isEmpty) return api.catalog();
+  return retryWhileUnavailable(api.catalog);
+});
+
+/// Runs [call] again after each delay while the server can't be reached.
+/// Other errors (bad request, not allowed) are not retried.
+Future<T> retryWhileUnavailable<T>(Future<T> Function() call,
+    {List<Duration> delays = const [
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+      Duration(seconds: 10),
+    ]}) async {
+  for (final d in delays) {
+    try {
+      return await call();
+    } on ApiException catch (e) {
+      if (e.code != ApiCode.unavailable) rethrow;
+    }
+    await Future<void>.delayed(d);
+  }
+  return call();
+}
 
 final publicOffersProvider =
     FutureProvider<List<PublicOffer>>((ref) => ref.watch(apiProvider).offers());
@@ -87,5 +114,17 @@ final coverageProvider =
 
 String coverageKey(String line, String? pin) => '$line|${pin ?? ''}';
 
-/// The signed-in customer. Invalidate after login, logout or profile edits.
-final meProvider = FutureProvider<Me>((ref) => ref.watch(apiProvider).me());
+/// The signed-in customer. Loads again on every login, logout or switch of
+/// number (so one account's credit or codes never show for the next);
+/// invalidate after profile edits.
+final meProvider = FutureProvider<Me>((ref) {
+  // Only when the number changes: Firebase also sends an event as soon as
+  // it's listened to, which must not reload (or it would never stop).
+  final auth = ref.watch(authServiceProvider);
+  final phoneAtLoad = auth.phone;
+  final sub = auth.changes.listen((_) {
+    if (auth.phone != phoneAtLoad) ref.invalidateSelf();
+  });
+  ref.onDispose(sub.cancel);
+  return ref.watch(apiProvider).me();
+});

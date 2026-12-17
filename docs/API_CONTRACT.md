@@ -227,6 +227,7 @@ Coupons the customer can see.
   "isFirstBooking": true,
   "wallet": { "balance": 120, "nextExpiry": { "amount": 50, "on": "2026-12-30" } },
   "referralCode": "RAHUL7Q",
+  "canAddFriendCode": true,
   "activePlans": [ Plan ],
   "lateCancelFeeDue": 0
 }
@@ -235,7 +236,18 @@ Creates the customer on first call after login (and links the `CustomerContact` 
 
 ### `PUT /me`
 Body: `{ "name": "Rahul", "car": { "type": "hatchback", "model": "Swift" }, "referralCode": "PRIYA4X" }`.
-`referralCode` is accepted only once, only before the first booking, and not the customer's own code.
+`referralCode` (a friend's code) is accepted only once, only until the customer's first wash is done
+(a sent or confirmed request doesn't stop it), and not the customer's own code. A wrong code fails the
+whole request with `INVALID_INPUT` (`field: referralCode`) and saves nothing else.
+`canAddFriendCode` in `GET /me` says whether a friend's code can still be added; the app shows the code
+field only when it's true.
+
+### `DELETE /me`
+Deletes the account (Play Store rule) → `{ "deleted": true }`. The profile, saved addresses, CleanCredit,
+ended plans, the WhatsApp message log and the Firebase login go. Past bookings stay on the server for the
+accounts (GST invoices) but no app account sees them again. Which offers the number used is kept, and
+signing up again with the same number is not a first booking.
+`409 CHANGE_NOT_ALLOWED` while a booking is coming up or a plan is running (the message says to cancel first).
 
 ### Addresses
 - `GET /addresses` → `{ "addresses": [ Address & { "id": "AD-1", "isDefault": true } ] }`
@@ -379,8 +391,21 @@ for a visit missed by rain/worker/company) and expiry are done by the server; th
 
 ### `GET /referral`
 `{ "code": "RAHUL7Q", "rewardEach": 100, "joined": 2, "rewarded": 1, "shareText": "…" }`
+`shareText` has the Play Store link and says to enter the code when signing up.
 
 ---
+
+## 9b. Outside the served area: "Notify me when we launch"
+
+Home shows "We're not in your area yet" when the selected address is `notCovered`, with this button. One entry per customer; asking again moves it. Removed with the account.
+
+### `GET /launch-interest`
+→ `{ "registered": bool, "pincode": "400001" | null, "area": "Colaba" | null, "at": iso | null }`
+
+### `POST /launch-interest`
+Body: `{ "pincode"?: "400001", "area": "Colaba", "lat"?: number, "lng"?: number }`. A 6-digit pincode or a map pin is needed (`INVALID_INPUT` otherwise). → the same shape as `GET`.
+
+The admin sees the waiting areas (people per pincode) in ShineStaff → App customers → Waiting areas.
 
 ## 10. What WhatsApp sends (server side, for reference)
 

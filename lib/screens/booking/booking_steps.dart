@@ -11,6 +11,7 @@ import '../../models/service.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/booking_providers.dart';
+import '../../widgets/friend_code.dart';
 import '../../widgets/offer_card.dart';
 import '../../widgets/service_widgets.dart';
 import '../../widgets/ui.dart';
@@ -501,7 +502,8 @@ class BillCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final balance = ref.watch(meProvider).valueOrNull?.walletBalance ?? 0;
+    final me = ref.watch(meProvider).valueOrNull;
+    final balance = me?.walletBalance ?? 0;
 
     Widget row(String label, String value, {bool green = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -597,6 +599,17 @@ class BillCard extends ConsumerWidget {
                 label: Text(
                     draft.couponCode == null ? 'Add coupon' : 'Change coupon'),
               ),
+              // Before the first wash: a friend's code gives CleanCredit
+              // later (not a discount here), so it isn't in the coupon sheet.
+              if (me?.canAddFriendCode ?? false)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 44)),
+                  onPressed: () => showFriendCodeSheet(context),
+                  icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                  label: const Text('Friend\'s code?'),
+                ),
               if (balance > 0)
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Text('Use CleanCredit (${rupees(balance)})',

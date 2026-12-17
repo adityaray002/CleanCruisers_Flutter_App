@@ -45,7 +45,10 @@ ApiAddress? apiAddressFromLine(String line, String? pin,
 
 /// The app's one line for a server address (with its parking note).
 String lineOfApiAddress(ApiAddress a) {
-  final parts = [a.flat, if (a.building.trim().isNotEmpty) a.building, a.area]
+  // The pincode rides at the end of the area ("Janakpuri 110058").
+  final pin = a.pincode.trim();
+  final area = pin.isNotEmpty && !a.area.contains(pin) ? '${a.area.trim()} $pin' : a.area;
+  final parts = [a.flat, if (a.building.trim().isNotEmpty) a.building, area]
       .map((s) => s.trim())
       .where((s) => s.isNotEmpty)
       .join(', ');

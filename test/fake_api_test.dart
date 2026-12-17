@@ -330,6 +330,84 @@ void main() {
       expect((await api.wallet()).balance, 100);
       expect((await api.referral()).rewarded, 1);
     });
+
+    test('a friend’s code can be added after booking, until the first wash is done', () async {
+      await customer('9000000001');
+      final code = (await api.me()).referralCode;
+      final b = await customer('9000000002');
+      expect((await api.me()).canAddFriendCode, isTrue);
+      await api.createBooking(req(b)); // a request first, the code remembered later
+      expect((await api.me()).canAddFriendCode, isTrue);
+      await api.updateMe(referralCode: code);
+      expect((await api.me()).canAddFriendCode, isFalse);
+    });
+
+    test('no friend’s code once the first wash is done', () async {
+      await customer('9000000001');
+      final code = (await api.me()).referralCode;
+      final b = await customer('9000000002');
+      await completed(req(b));
+      expect((await api.me()).canAddFriendCode, isFalse);
+      await expectCode(api.updateMe(referralCode: code), ApiCode.invalidInput);
+    });
+
+    test('a wrong friend’s code saves nothing else from the same call', () async {
+      await customer('9000000002');
+      final before = (await api.me()).name;
+      await expectCode(api.updateMe(name: 'Priya', referralCode: 'NOPE123'), ApiCode.invalidInput);
+      expect((await api.me()).name, before);
+    });
+
+    test('the invite message has the Play Store link and says when to enter the code', () async {
+      await customer('9000000001');
+      final r = await api.referral();
+      expect(r.shareText, contains('play.google.com/store/apps/details?id=com.cleancruisers.in'));
+      expect(r.shareText, contains('Enter my code ${r.code} when you sign up'));
+    });
+  });
+
+  group('deleting the account (contract section 4)', () {
+    test('profile, addresses and credit go; past bookings are hidden, not lost', () async {
+      final a = await customer('9876543210');
+      await api.updateMe(name: 'Rahul');
+      final done = await completed(req(a));
+      expect((await api.wallet()).balance, greaterThan(0));
+      await api.deleteAccount();
+      final me = await api.me();
+      expect(me.name, '');
+      expect(me.walletBalance, 0);
+      expect(await api.addresses(), isEmpty);
+      expect(await api.bookings(upcoming: false), isEmpty);
+      await expectCode(api.booking(done.ref), ApiCode.notFound);
+    });
+
+    test('signing up again doesn’t bring back first-booking offers', () async {
+      final a = await customer('9876543210');
+      await completed(req(a));
+      await api.deleteAccount();
+      expect((await api.me()).isFirstBooking, isFalse);
+      expect((await api.me()).canAddFriendCode, isFalse);
+    });
+
+    test('refused while a booking is coming up', () async {
+      final a = await customer('9876543210');
+      await api.createBooking(req(a));
+      await expectCode(api.deleteAccount(), ApiCode.changeNotAllowed);
+      expect(await api.addresses(), isNotEmpty);
+    });
+
+    test('a friend’s reward doesn’t go to a deleted account', () async {
+      await customer('9000000001');
+      final code = (await api.me()).referralCode;
+      final b = await customer('9000000002');
+      await api.updateMe(referralCode: code);
+      api.signIn('9000000001');
+      await api.deleteAccount();
+      api.signIn('9000000002');
+      await completed(req(b));
+      api.signIn('9000000001');
+      expect((await api.wallet()).balance, 0);
+    });
   });
 
   group('after booking (contract section 6)', () {

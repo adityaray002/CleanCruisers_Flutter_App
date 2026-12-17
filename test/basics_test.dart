@@ -46,7 +46,8 @@ void main() {
               'wash-full', CarType.hatchback, {'seat': 3, 'ac': 1}),
           120 + 45 + 25);
       expect(bookingDurationMinutes('full-package', CarType.sedan, {}), 300);
-      expect(bookingDurationMinutes('dryclean-wax-exterior', CarType.suv, {}), 270);
+      expect(bookingDurationMinutes('dryclean-wax-exterior', CarType.suv, {}),
+          270);
     });
 
     test('every service is at most 5 hours; unknown ones plan for 5', () {
@@ -123,7 +124,10 @@ void main() {
       expect(noSetup('/home'), '/login/address');
       expect(noSetup('/book/wash-full'), '/login/address');
       expect(noSetup('/login/address'), isNull);
+      // Back from the address step goes to the name step.
+      expect(noSetup('/login/name'), isNull);
       expect(go('/login/address'), '/login');
+      expect(go('/login/name', signedIn: true, hasName: true), '/home');
       expect(go('/login/address', signedIn: true, hasName: true), '/home');
     });
 

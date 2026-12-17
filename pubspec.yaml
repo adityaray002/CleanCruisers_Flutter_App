@@ -1,7 +1,7 @@
 name: cleancruisers_app
 description: CleanCruisers - Doorstep Car Wash & Detailing App
 publish_to: 'none'
-version: 1.0.0+3
+version: 2.0.1+11
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -27,6 +27,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  # Tests stand in for the phone's link opener (WhatsApp share).
+  url_launcher_platform_interface: ^2.3.0
   flutter_launcher_icons: ^0.14.3
   # Generator only (dart run flutter_native_splash:create); not needed at runtime.
   flutter_native_splash: ^2.4.4
@@ -34,10 +36,13 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/images/logo.png"
+  # Source art: design/brand (make_logo.py). Regenerate with:
+  # dart run flutter_launcher_icons
+  image_path: "design/brand/png/launcher_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#0B0F10"
-  adaptive_icon_foreground: "assets/images/logo.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#1DE874"
+  adaptive_icon_foreground: "design/brand/png/launcher_foreground.png"
 
 # Source images live in design/splash (not bundled into the app). Regenerate
 # with: dart run flutter_native_splash:create

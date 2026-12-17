@@ -146,6 +146,11 @@ class HttpApi implements CleanCruisersApi {
       }));
 
   @override
+  Future<void> deleteAccount() async {
+    await _call('DELETE', '/me');
+  }
+
+  @override
   Future<List<ApiAddress>> addresses() async {
     final j = await _call('GET', '/addresses');
     return [for (final a in j['addresses'] as List? ?? const []) ApiAddress.fromJson(_m(a))];
@@ -267,4 +272,18 @@ class HttpApi implements CleanCruisersApi {
 
   @override
   Future<Referral> referral() async => Referral.fromJson(await _call('GET', '/referral'));
+
+  @override
+  Future<LaunchInterest> launchInterest() async =>
+      LaunchInterest.fromJson(await _call('GET', '/launch-interest'));
+
+  @override
+  Future<LaunchInterest> notifyOnLaunch(
+          {String? pincode, String area = '', double? lat, double? lng}) async =>
+      LaunchInterest.fromJson(await _call('POST', '/launch-interest', body: {
+        if (pincode != null && pincode.isNotEmpty) 'pincode': pincode,
+        'area': area,
+        if (lat != null && lng != null) 'lat': lat,
+        if (lat != null && lng != null) 'lng': lng,
+      }));
 }

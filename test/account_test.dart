@@ -7,16 +7,21 @@ import 'package:cleancruisers_app/data/api/fake/fake_api.dart';
 import 'package:cleancruisers_app/data/api/models.dart';
 import 'package:cleancruisers_app/models/address.dart';
 import 'package:cleancruisers_app/models/service.dart';
+import 'package:cleancruisers_app/providers/api_providers.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
+import 'package:cleancruisers_app/screens/delete_account_screen.dart';
 import 'package:cleancruisers_app/screens/plans_screen.dart';
 import 'package:cleancruisers_app/screens/referral_screen.dart';
 import 'package:cleancruisers_app/screens/wallet_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'fixtures.dart';
 import 'layout_test.dart' show pumpAt;
 
@@ -67,7 +72,42 @@ void main() {
     await pumpAt(t, const ReferralScreen(),
         textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
     await settle(t);
-    expect(find.text((await api.me()).referralCode), findsOneWidget);
+    final myCode = (await api.me()).referralCode;
+    expect(find.text(myCode), findsOneWidget);
+
+    // Tapping the code copies just the code.
+    String? copied;
+    t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await t.tap(find.text(myCode));
+    await settle(t);
+    expect(copied, myCode);
+    expect(find.text('Code copied'), findsOneWidget);
+
+    // WhatsApp opens with the whole invite typed, for any contact.
+    final launcher = _FakeLauncher(opens: true);
+    UrlLauncherPlatform.instance = launcher;
+    await t.tap(find.text('Invite on WhatsApp'));
+    await settle(t);
+    final opened = Uri.parse(launcher.urls.single);
+    expect(opened.host, 'wa.me');
+    expect(opened.path, '/');
+    expect(opened.queryParameters['text'],
+        contains('Enter my code $myCode when you sign up'));
+
+    // Without WhatsApp, the whole invite is copied instead.
+    UrlLauncherPlatform.instance = _FakeLauncher(opens: false);
+    await t.tap(find.text('Invite on WhatsApp'));
+    await settle(t);
+    expect(copied, contains('Enter my code $myCode when you sign up'));
+    expect(find.textContaining('The message is copied'), findsOneWidget);
 
     await t.enterText(find.byType(TextField), 'NOPE123');
     await t.tap(find.text('Add'));
@@ -78,6 +118,87 @@ void main() {
     await t.tap(find.text('Add'));
     await settle(t);
     expect(find.textContaining('Code added'), findsOneWidget);
+    // Added once: the box goes away.
+    expect(find.text("Got a friend's code?"), findsNothing);
+  });
+
+  Future<void> toReview(WidgetTester t) async {
+    await t.tap(find.text('Continue').last);
+    await settle(t);
+    await t.tap(find.text('Tmrw'));
+    await settle(t);
+    await t.tap(find.text('11:30 AM'));
+    await settle(t);
+    await t.tap(find.text('Continue').last);
+    await settle(t);
+  }
+
+  testWidgets("Review step: a friend's code before the first wash", (t) async {
+    final api = fixtureApi();
+    api.signIn('9000000001');
+    final friendCode = (await api.me()).referralCode;
+    api.signIn('9876543210');
+    await pumpAt(t, const BookingFlowScreen(serviceId: 'wash-full'),
+        textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
+    await settle(t);
+    await toReview(t);
+    await t.tap(find.text("Friend's code?"));
+    await settle(t);
+    await t.enterText(find.byType(TextField), friendCode);
+    await t.tap(find.text('Add'));
+    await settle(t);
+    expect(find.textContaining('Code added'), findsOneWidget);
+    expect(find.text("Friend's code?"), findsNothing);
+  });
+
+  testWidgets("Review step: no friend's code after the first wash", (t) async {
+    final api = fixtureApi();
+    await fixtureBooking(api, Fx.completed);
+    await pumpAt(t, const BookingFlowScreen(serviceId: 'wash-full'),
+        textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
+    await settle(t);
+    await toReview(t);
+    expect(find.text('Add coupon'), findsOneWidget);
+    expect(find.text("Friend's code?"), findsNothing);
+  });
+
+  testWidgets('Delete account: refused with a booking coming up', (t) async {
+    final api = fixtureApi();
+    await fixtureBooking(api, Fx.confirmed);
+    await pumpAt(t, const DeleteAccountScreen(),
+        textScale: 1.0, saved: profile, overrides: fakeOverrides(api));
+    await settle(t);
+    expect(find.textContaining('You have a booking coming up'), findsOneWidget);
+    await t.tap(find.text('Delete my account'));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(find.textContaining('Cancel it first'), findsWidgets);
+    expect(await api.addresses(), isNotEmpty); // nothing was deleted
+  });
+
+  testWidgets('Delete account: deletes, forgets the phone copy and logs out', (t) async {
+    final api = fixtureApi();
+    await fixtureBooking(api, Fx.completed);
+    late ProviderContainer c;
+    await pumpAt(t, Consumer(builder: (ctx, ref, _) {
+      c = ProviderScope.containerOf(ctx);
+      return const DeleteAccountScreen();
+    }), textScale: 1.0, saved: {
+      ...profile,
+      'addresses_v1': '{"items":[{"id":"home","label":"home","address":"B-12, Pocket 3, Janakpuri"}],"selectedId":"home"}',
+    }, overrides: fakeOverrides(api));
+    await settle(t);
+    expect(find.textContaining('CleanCredit (₹'), findsOneWidget);
+    await t.tap(find.text('Delete my account'));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(c.read(authServiceProvider).signedIn, isFalse);
+    expect(c.read(addressBookProvider).items, isEmpty);
+    expect(c.read(profileProvider).name, '');
+    api.signIn('9876543210');
+    expect(await api.bookings(upcoming: false), isEmpty);
   });
 
   testWidgets('My plans: visits and "Book next visit"', (t) async {
@@ -158,4 +279,24 @@ void main() {
     useServerPrices({});
     expect(bucket.priceFor(CarType.hatchback), 799);
   });
+}
+
+/// Stands in for the phone's link opener: records the links, and says
+/// whether an app opened them.
+class _FakeLauncher extends UrlLauncherPlatform {
+  final bool opens;
+  final urls = <String>[];
+  _FakeLauncher({required this.opens});
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => opens;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    urls.add(url);
+    return opens;
+  }
 }

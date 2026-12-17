@@ -7,7 +7,7 @@ import '../../core/format.dart';
 import '../../core/pricing.dart';
 import '../../core/theme.dart';
 import '../../data/api/fake/fake_api.dart' show FakeApi;
-import '../../data/api/models.dart' show ApiCar;
+import '../../data/api/models.dart' show ApiCar, ApiException;
 import '../../data/auth_service.dart';
 import '../../data/business_info.dart';
 import '../../models/address.dart';
@@ -93,6 +93,10 @@ class _AuthScaffold extends StatelessWidget {
   final List<Widget> children;
   final Widget action;
   final bool showBack;
+
+  /// What the back arrow and Android back do. Unset: go back a screen.
+  /// Set on sign-up steps, which the router opens without a screen behind.
+  final VoidCallback? onBack;
   final bool hero;
 
   /// Sign-up steps: "Step 1 of 2" and a progress bar.
@@ -103,6 +107,7 @@ class _AuthScaffold extends StatelessWidget {
     required this.children,
     required this.action,
     this.showBack = false,
+    this.onBack,
     this.hero = false,
     this.step,
     this.steps,
@@ -143,7 +148,7 @@ class _AuthScaffold extends StatelessWidget {
       const SizedBox(height: AppSpace.xxl),
     ]);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final page = AnnotatedRegion<SystemUiOverlayStyle>(
       value: showHero
           ? AppTheme.overlayDark.copyWith(
               statusBarIconBrightness: Brightness.light,
@@ -184,7 +189,7 @@ class _AuthScaffold extends StatelessWidget {
                                   side: BorderSide(color: AppColors.border)),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
-                                onTap: () => context.pop(),
+                                onTap: onBack ?? () => context.pop(),
                                 child: const SizedBox(
                                   width: 44,
                                   height: 44,
@@ -216,6 +221,13 @@ class _AuthScaffold extends StatelessWidget {
           ]),
         ),
       ),
+    );
+    // Android back closes the keyboard first; then it does the same as the
+    // arrow instead of closing the app.
+    return BackClosesKeyboard(
+      canPop: onBack == null,
+      onBack: onBack,
+      child: page,
     );
   }
 }
@@ -307,7 +319,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Container(width: 1, height: 26, color: AppColors.border),
                 ]),
               ),
-              errorText: _error,
+              // Ten digits that can't be an Indian mobile (not 6–9 first):
+              // say why Get OTP stays off.
+              errorText: _error ??
+                  (_phone.text.trim().length == 10 && !_valid
+                      ? "That mobile number doesn't look right."
+                      : null),
               errorMaxLines: 3,
             ),
           ),
@@ -438,7 +455,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       children: [
         // One real field (for paste and SMS autofill) drawn as six boxes.
         GestureDetector(
-          onTap: () => _focus.requestFocus(),
+          // Android's back key hides the keyboard but leaves the field
+          // focused, so asking for focus again does nothing: show it.
+          onTap: () => _focus.hasFocus
+              ? SystemChannels.textInput.invokeMethod<void>('TextInput.show')
+              : _focus.requestFocus(),
           child: Stack(children: [
             Opacity(
               opacity: 0,
@@ -545,6 +566,8 @@ class _NameScreenState extends ConsumerState<NameScreen> {
   late final _model =
       TextEditingController(text: ref.read(profileProvider).carModel);
   late CarType? _car = ref.read(profileProvider).car;
+  final _friendCode = TextEditingController();
+  String? _friendCodeError;
   bool _saving = false;
 
   bool get _valid => _name.text.trim().length >= 2 && _car != null;
@@ -553,6 +576,7 @@ class _NameScreenState extends ConsumerState<NameScreen> {
   void dispose() {
     _name.dispose();
     _model.dispose();
+    _friendCode.dispose();
     super.dispose();
   }
 
@@ -570,12 +594,24 @@ class _NameScreenState extends ConsumerState<NameScreen> {
             car: _car,
             carModel: _model.text.trim(),
           ));
-      // The server keeps the name and car (admin screens, invoices).
+      // The server keeps the name and car (admin screens, invoices), and the
+      // friend's code if one was typed. A wrong code saves nothing.
+      final friendCode = _friendCode.text.trim().toUpperCase();
       await ref.read(apiProvider).updateMe(
-          name: _name.text.trim(), car: ApiCar(_car!, _model.text.trim()));
+          name: _name.text.trim(),
+          car: ApiCar(_car!, _model.text.trim()),
+          referralCode: friendCode.isEmpty ? null : friendCode);
       await auth.saveName(_name.text);
       ref.invalidate(meProvider);
-      // The router moves on once the name is saved.
+      // On to the address step (the router skips it when it's done already).
+      if (mounted) context.go('/login/address');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.details['field'] == 'referralCode') {
+        setState(() => _friendCodeError = e.message);
+      } else {
+        showMessage(context, e.message);
+      }
     } on Object {
       if (mounted) {
         showMessage(context, 'Couldn\'t save. Check your connection.');
@@ -585,11 +621,40 @@ class _NameScreenState extends ConsumerState<NameScreen> {
     }
   }
 
+  /// Back from the first sign-up step: the OTP is already used, so going
+  /// back means logging out and starting again with another number.
+  Future<void> _changeNumber() async {
+    if (_saving) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Use a different number?'),
+        content: Text("You're logged in as "
+            '${phoneLabel(ref.read(authServiceProvider).phone ?? '')}. '
+            "Going back logs you out, and you'll need a new OTP."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Stay')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Change number')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(profileProvider.notifier).clear();
+    // The router then opens the mobile number screen.
+    await ref.read(authServiceProvider).signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     return _AuthScaffold(
       step: 1,
       steps: 2,
+      showBack: true,
+      onBack: _changeNumber,
       title: 'Welcome!',
       subtitle: 'Tell us about you and your car. Just once.',
       action: PrimaryButton(
@@ -636,6 +701,33 @@ class _NameScreenState extends ConsumerState<NameScreen> {
             ),
           ),
         ),
+        // Hidden only when the server says a code can't be added any more
+        // (a returning customer on a new phone).
+        if (ref.watch(meProvider).valueOrNull?.canAddFriendCode ?? true) ...[
+          const SizedBox(height: AppSpace.xl),
+          Semantics(
+            label: "Friend's code, optional",
+            textField: true,
+            child: TextField(
+              controller: _friendCode,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) {
+                if (_friendCodeError != null) {
+                  setState(() => _friendCodeError = null);
+                }
+              },
+              decoration: InputDecoration(
+                labelText: "Friend's code (optional)",
+                hintText: 'e.g. RAHUL7Q',
+                helperText: 'You both get CleanCredit after your first wash',
+                helperMaxLines: 2,
+                errorText: _friendCodeError,
+                errorMaxLines: 2,
+                prefixIcon: const Icon(Icons.card_giftcard_rounded),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -701,6 +793,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     return _AuthScaffold(
       step: 2,
       steps: 2,
+      showBack: true,
+      // The name step is filled in already; it opens with what was saved.
+      onBack: () => context.go('/login/name'),
       title: 'Where do you park?',
       subtitle: 'Our expert comes here for every wash.',
       action: Column(mainAxisSize: MainAxisSize.min, children: [
