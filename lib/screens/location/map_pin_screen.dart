@@ -25,7 +25,16 @@ const kPinZoom = 16.0;
 class MapPinScreen extends ConsumerStatefulWidget {
   /// Where to start; null: the phone's location (or Delhi without it).
   final Spot? start;
-  const MapPinScreen({super.key, this.start});
+
+  /// Adding another address after sign-up (from the address sheet or the
+  /// Addresses page): back returns where the customer came from, there's
+  /// no "skip", and saving comes back here and closes the map too.
+  final bool adding;
+
+  /// Adding from "Use my current location": say so if it can't be found.
+  final bool locate;
+  const MapPinScreen(
+      {super.key, this.start, this.adding = false, this.locate = false});
 
   @override
   ConsumerState<MapPinScreen> createState() => _MapPinScreenState();
@@ -47,11 +56,13 @@ class _MapPinScreenState extends ConsumerState<MapPinScreen> {
     super.initState();
     // A customer on a new phone: their saved addresses come back from the
     // server; once one is selected the router moves on by itself.
-    ref.read(addressBookProvider.notifier).restoreFromServer();
+    if (!widget.adding) {
+      ref.read(addressBookProvider.notifier).restoreFromServer();
+    }
     if (widget.start == null) {
       // Like the big apps: start where the phone is, if it may say.
       WidgetsBinding.instance
-          .addPostFrameCallback((_) => _toCurrent(quiet: true));
+          .addPostFrameCallback((_) => _toCurrent(quiet: !widget.locate));
     } else if (widget.start!.full.isEmpty && widget.start!.area.isEmpty) {
       _describe(_spot.lat, _spot.lng);
     } else {
@@ -135,23 +146,29 @@ class _MapPinScreenState extends ConsumerState<MapPinScreen> {
   }
 
   Future<void> _search() async {
-    final s = await context.push<Spot>('/login/search');
+    final s = await context
+        .push<Spot>(widget.adding ? '/address/new/search' : '/login/search');
     if (s != null && mounted) await _goTo(s);
   }
 
   String get _pin => _pincode.text.trim();
   bool get _zoomedIn => !_realMap || _zoom >= kPinZoom;
 
-  void _confirm() {
+  Future<void> _confirm() async {
     if (!isPincode(_pin) || _describing || !_zoomedIn) return;
     HapticFeedback.selectionClick();
-    context.push('/login/details',
+    final saved = await context.push<bool>(
+        widget.adding ? '/address/new/details' : '/login/details',
         extra: Spot(_spot.lat, _spot.lng,
             area: _spot.area,
             pincode: _pin,
             name: _spot.name,
             full: _spot.full));
+    // Adding: the new address is saved and selected; back to where we were.
+    if (saved == true && widget.adding && mounted) context.pop();
   }
+
+  void _back() => widget.adding ? context.pop() : context.go('/login/name');
 
   @override
   Widget build(BuildContext context) {
@@ -174,9 +191,9 @@ class _MapPinScreenState extends ConsumerState<MapPinScreen> {
             ? _spot.full
             : (_spot.name.isNotEmpty ? _spot.area : '');
     return PopScope(
-      canPop: false,
+      canPop: widget.adding,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go('/login/name');
+        if (!didPop) _back();
       },
       child: Scaffold(
         backgroundColor: AppColors.surface,
@@ -227,7 +244,7 @@ class _MapPinScreenState extends ConsumerState<MapPinScreen> {
                 child: Row(children: [
                   _RoundButton(
                     label: 'Back',
-                    onTap: () => context.go('/login/name'),
+                    onTap: _back,
                   ),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
@@ -363,13 +380,15 @@ class _MapPinScreenState extends ConsumerState<MapPinScreen> {
                                 ? _confirm
                                 : null,
                           ),
-                          TextButton(
-                            // Look at services and prices first; booking
-                            // asks for the address if it's still missing.
-                            onPressed: () =>
-                                ref.read(setupSkippedProvider.notifier).skip(),
-                            child: const Text('Skip, just browsing'),
-                          ),
+                          if (!widget.adding)
+                            TextButton(
+                              // Look at services and prices first; booking
+                              // asks for the address if it's still missing.
+                              onPressed: () => ref
+                                  .read(setupSkippedProvider.notifier)
+                                  .skip(),
+                              child: const Text('Skip, just browsing'),
+                            ),
                         ]),
                   ),
                 ]),

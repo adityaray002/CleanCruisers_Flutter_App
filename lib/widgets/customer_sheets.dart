@@ -595,7 +595,8 @@ Future<void> showAddressSheet(BuildContext context, WidgetRef ref) =>
       builder: (ctx) => _AddressPicker(
         onAdd: ({bool locate = false}) {
           Navigator.pop(ctx);
-          showAddressForm(context, ref, locate: locate);
+          // The map, as at sign-up: search or the pin, then the details.
+          GoRouter.of(context).push('/address/new', extra: locate);
         },
         onManage: () {
           Navigator.pop(ctx);
