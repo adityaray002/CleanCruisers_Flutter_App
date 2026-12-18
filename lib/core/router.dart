@@ -179,6 +179,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, s) => s.extra is Spot ? null : '/login/address',
         builder: (_, s) => CompleteDetailsScreen(spot: s.extra! as Spot),
       ),
+      // Another address after sign-up: the same screens, then back.
+      GoRoute(
+          path: '/address/new',
+          builder: (_, s) =>
+              MapPinScreen(adding: true, locate: s.extra == true)),
+      GoRoute(
+          path: '/address/new/search',
+          builder: (_, __) => const SelectLocationScreen()),
+      GoRoute(
+        path: '/address/new/details',
+        redirect: (_, s) => s.extra is Spot ? null : '/address/new',
+        builder: (_, s) =>
+            CompleteDetailsScreen(spot: s.extra! as Spot, adding: true),
+      ),
       if (kFakeServer)
         GoRoute(
             path: '/test-tools',

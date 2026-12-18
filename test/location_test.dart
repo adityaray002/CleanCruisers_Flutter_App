@@ -11,6 +11,7 @@ import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
 import 'package:cleancruisers_app/screens/location/complete_details_screen.dart';
 import 'package:cleancruisers_app/screens/location/map_pin_screen.dart';
 import 'package:cleancruisers_app/screens/location/select_location_screen.dart';
+import 'package:cleancruisers_app/widgets/customer_sheets.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -170,6 +171,134 @@ void main() {
     expect(home.pin, '28.59000,77.03000');
     expect(container.read(profileProvider).address, home.address);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Add a new address later: the same map and details, then back, '
+      'keeping Home', (tester) async {
+    final router = GoRouter(initialLocation: '/book', routes: [
+      GoRoute(
+        path: '/book',
+        builder: (_, __) => Consumer(
+          builder: (context, ref, _) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showAddressSheet(context, ref),
+                child: const Text('Booking: change address'),
+              ),
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+          path: '/address/new',
+          builder: (_, s) =>
+              MapPinScreen(adding: true, locate: s.extra == true)),
+      GoRoute(
+          path: '/address/new/search',
+          builder: (_, __) => const SelectLocationScreen()),
+      GoRoute(
+          path: '/address/new/details',
+          builder: (_, s) =>
+              CompleteDetailsScreen(spot: s.extra! as Spot, adding: true)),
+    ]);
+    SharedPreferences.setMockInitialValues(const {});
+    final prefs = await SharedPreferences.getInstance();
+    tester.view.physicalSize = const Size(360, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    container = ProviderContainer(overrides: [
+      sharedPrefsProvider.overrideWithValue(prefs),
+      ...fakeOverrides(fixtureApi()),
+      geoProvider.overrideWithValue(FakeGeo()),
+      placeSearchProvider.overrideWithValue(FakeSearch()),
+      currentSpotProvider
+          .overrideWithValue(() async => const Spot(28.62, 77.06)),
+    ]);
+    addTearDown(container.dispose);
+    const home = SavedAddress(
+        id: 'home',
+        label: AddressLabel.home,
+        address: 'A-1, Janakpuri, New Delhi 110058',
+        pin: '28.62000,77.06000');
+    await container.read(addressBookProvider.notifier).save(home);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ));
+    await settle(tester);
+
+    await tester.tap(find.text('Booking: change address'));
+    await settle(tester);
+    await tester.tap(find.text('Add a new address'));
+    await settle(tester);
+    // The map, without the sign-up "skip"; search brings a place back.
+    expect(find.text('Confirm location'), findsOneWidget);
+    expect(find.text('Skip, just browsing'), findsNothing);
+    await tester.tap(find.text('Search society, area or pincode'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Durga Pooja');
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    await tester.tap(find.text('Durga Pooja Apartments'));
+    await settle(tester);
+    await tester.tap(find.text('Confirm location'));
+    await settle(tester);
+
+    // Home is taken: the new one is named Work unless changed.
+    expect(find.text('Complete details'), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Flat no. / Floor no.'), 'C-9');
+    await tester.pump();
+    await tester.tap(find.text('Confirm details'));
+    await settle(tester);
+
+    expect(find.text('Booking: change address'), findsOneWidget);
+    final book = container.read(addressBookProvider);
+    expect(book.items, hasLength(2));
+    expect(book.items.first.address, home.address);
+    expect(book.selected!.label, AddressLabel.work);
+    expect(book.selected!.address, startsWith('C-9, Durga Pooja Apartments'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Add from the map: back returns where it came from',
+      (tester) async {
+    final router = GoRouter(initialLocation: '/addresses', routes: [
+      GoRoute(
+        path: '/addresses',
+        builder: (context, __) => Scaffold(
+          body: TextButton(
+            onPressed: () => context.push('/address/new'),
+            child: const Text('Addresses page'),
+          ),
+        ),
+      ),
+      GoRoute(
+          path: '/address/new',
+          builder: (_, __) => const MapPinScreen(adding: true)),
+    ]);
+    SharedPreferences.setMockInitialValues(const {});
+    final prefs = await SharedPreferences.getInstance();
+    container = ProviderContainer(overrides: [
+      sharedPrefsProvider.overrideWithValue(prefs),
+      ...fakeOverrides(fixtureApi()),
+      geoProvider.overrideWithValue(FakeGeo()),
+      currentSpotProvider.overrideWithValue(
+          () async => throw const LocationUnavailable('off')),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ));
+    await settle(tester);
+    await tester.tap(find.text('Addresses page'));
+    await settle(tester);
+    expect(find.text('Confirm location'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await settle(tester);
+    expect(find.text('Addresses page'), findsOneWidget);
   });
 
   testWidgets('the map starts at the phone\'s location', (tester) async {

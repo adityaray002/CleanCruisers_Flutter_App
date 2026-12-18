@@ -34,8 +34,8 @@ class AddressesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final book = ref.watch(addressBookProvider);
-    final bookings =
-        ref.watch(myApiBookingsProvider).valueOrNull?.upcoming ?? const <Booking>[];
+    final bookings = ref.watch(myApiBookingsProvider).valueOrNull?.upcoming ??
+        const <Booking>[];
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -93,7 +93,7 @@ class AddressesScreen extends ConsumerWidget {
                     action: PrimaryButton(
                       label: 'Add address',
                       expand: false,
-                      onPressed: () => showAddressForm(context, ref),
+                      onPressed: () => context.push('/address/new'),
                     ),
                   ),
                 ),
@@ -118,7 +118,7 @@ class AddressesScreen extends ConsumerWidget {
               child: PrimaryButton(
                 label: 'Add a new address',
                 icon: Icons.add_rounded,
-                onPressed: () => showAddressForm(context, ref),
+                onPressed: () => context.push('/address/new'),
               ),
             ),
     );
@@ -133,8 +133,9 @@ class AddressesScreen extends ConsumerWidget {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('You can\'t delete this yet'),
-          content: Text('Your booking on ${friendlyDate(using.slot.date)} uses this '
-              'address. Change or cancel that booking first.'),
+          content:
+              Text('Your booking on ${friendlyDate(using.slot.date)} uses this '
+                  'address. Change or cancel that booking first.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -223,7 +224,8 @@ class _AddressCard extends StatelessWidget {
           Text(parking, style: AppText.caption),
         if (booking != null) ...[
           const SizedBox(height: AppSpace.sm),
-          Pill('Booking on ${friendlyDate(booking!.slot.date)} uses this address',
+          Pill(
+              'Booking on ${friendlyDate(booking!.slot.date)} uses this address',
               tone: PillTone.brand),
         ],
         const SizedBox(height: AppSpace.md),

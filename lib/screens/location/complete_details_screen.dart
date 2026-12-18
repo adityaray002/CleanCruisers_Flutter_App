@@ -14,7 +14,12 @@ import '../../widgets/ui.dart';
 /// and a name for the address. Saving opens Home.
 class CompleteDetailsScreen extends ConsumerStatefulWidget {
   final Spot spot;
-  const CompleteDetailsScreen({super.key, required this.spot});
+
+  /// Adding another address: a new entry (never replaces a saved one),
+  /// named by the first label not taken yet; saving pops with true.
+  final bool adding;
+  const CompleteDetailsScreen(
+      {super.key, required this.spot, this.adding = false});
 
   @override
   ConsumerState<CompleteDetailsScreen> createState() =>
@@ -33,7 +38,7 @@ class _CompleteDetailsScreenState extends ConsumerState<CompleteDetailsScreen> {
   late final _building = TextEditingController(text: widget.spot.name);
   final _spotNote = TextEditingController();
   int _parking = 0;
-  AddressLabel _label = AddressLabel.home;
+  late AddressLabel _label = _firstFreeLabel();
   bool _saving = false;
 
   @override
@@ -45,6 +50,15 @@ class _CompleteDetailsScreenState extends ConsumerState<CompleteDetailsScreen> {
   }
 
   bool get _valid => _flat.text.trim().isNotEmpty;
+
+  AddressLabel _firstFreeLabel() {
+    if (!widget.adding) return AddressLabel.home;
+    final taken = {
+      for (final a in ref.read(addressBookProvider).items) a.label
+    };
+    return AddressLabel.values.firstWhere((l) => !taken.contains(l),
+        orElse: () => AddressLabel.other);
+  }
 
   String get _area {
     final s = widget.spot;
@@ -66,15 +80,23 @@ class _CompleteDetailsScreenState extends ConsumerState<CompleteDetailsScreen> {
       'parking': note.isEmpty ? base : '$base · $note',
     });
     final book = ref.read(addressBookProvider);
-    final same = book.items.where((a) => a.label == _label).firstOrNull;
-    // Selecting it fills the profile; the router then moves on to Home.
+    final same = widget.adding
+        ? null
+        : book.items.where((a) => a.label == _label).firstOrNull;
+    // Selecting it fills the profile. Sign-up: the router then moves on to
+    // Home. Adding: back to the map, which closes too.
     await ref.read(addressBookProvider.notifier).save(SavedAddress(
-          id: same?.id ?? _label.name,
+          id: same?.id ??
+              (widget.adding
+                  ? DateTime.now().microsecondsSinceEpoch.toString()
+                  : _label.name),
           label: _label,
           address: line,
           pin: widget.spot.pin,
         ));
-    if (mounted) setState(() => _saving = false);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (widget.adding) context.pop(true);
   }
 
   Widget _field(TextEditingController c, String label,
