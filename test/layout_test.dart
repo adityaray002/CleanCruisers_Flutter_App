@@ -11,7 +11,10 @@ import 'package:cleancruisers_app/models/service.dart';
 import 'package:cleancruisers_app/providers/api_providers.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:cleancruisers_app/screens/addresses_screen.dart';
+import 'package:cleancruisers_app/data/location/location_services.dart';
 import 'package:cleancruisers_app/screens/auth/login_screen.dart';
+import 'package:cleancruisers_app/screens/location/map_pin_screen.dart';
+import 'package:cleancruisers_app/screens/location/select_location_screen.dart';
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
 import 'package:cleancruisers_app/screens/booking_detail_screen.dart';
 import 'package:cleancruisers_app/screens/booking_sent_screen.dart';
@@ -82,7 +85,13 @@ void main() {
       const {}
     ),
     'Sign up: name and car': (const NameScreen(), const {}),
-    'Sign up: address': (const AddressScreen(), const {}),
+    'Sign up: location': (const SelectLocationScreen(), const {}),
+    'Sign up: map pin': (
+      const MapPinScreen(
+          start: Spot(28.62, 77.06,
+              area: 'Janakpuri, New Delhi', pincode: '110058')),
+      const {}
+    ),
   };
 
   for (final scale in [1.0, 1.3]) {

@@ -314,6 +314,8 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
           pincodeOf(where.address) == null) {
         return _needPincode(where);
       }
+      // Picked on the map at sign-up: the flat and parking come now, once.
+      if (where.needsDetails) return _ParkingDetails(where: where);
     }
     final catalog = ref.watch(catalogProvider);
     final config = ref.watch(apiConfigProvider).valueOrNull;
@@ -1018,4 +1020,61 @@ class _SlotTakenSheetState extends State<_SlotTakenSheet> {
       ),
     );
   }
+}
+
+/// Before the first booking from a map-picked address: the flat, landmark
+/// and parking, so the expert finds the car. Asked once.
+class _ParkingDetails extends ConsumerStatefulWidget {
+  final SavedAddress where;
+  const _ParkingDetails({required this.where});
+
+  @override
+  ConsumerState<_ParkingDetails> createState() => _ParkingDetailsState();
+}
+
+class _ParkingDetailsState extends ConsumerState<_ParkingDetails> {
+  String _address = '';
+  late String? _pin = widget.where.pin;
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_address.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    await ref.read(addressBookProvider.notifier).save(widget.where.copyWith(
+        address: _address, pin: _pin, needsDetails: false));
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpace.page, 0, AppSpace.page, AppSpace.section),
+          children: [
+            Text('Help our expert find your car', style: AppText.h1),
+            const SizedBox(height: AppSpace.xs),
+            Text('Just once. We\'ll use it for every wash here.',
+                style: AppText.small),
+            const SizedBox(height: AppSpace.xl),
+            AddressForm(
+              initialAddress: widget.where.address,
+              initialPin: widget.where.pin,
+              areaOnly: true,
+              autofocus: true,
+              onChanged: (a, p) => setState(() {
+                _address = a;
+                _pin = p;
+              }),
+            ),
+          ],
+        ),
+        bottomNavigationBar: BottomActionBar(
+          child: PrimaryButton(
+            label: 'Continue',
+            loading: _saving,
+            onPressed: _address.isEmpty ? null : _save,
+          ),
+        ),
+      );
 }

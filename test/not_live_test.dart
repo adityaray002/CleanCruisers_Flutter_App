@@ -7,7 +7,7 @@ import 'package:cleancruisers_app/data/api/address_convert.dart';
 import 'package:cleancruisers_app/data/api/fake/fake_api.dart';
 import 'package:cleancruisers_app/models/booking.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
-import 'package:cleancruisers_app/screens/auth/login_screen.dart' show AddressScreen;
+import 'package:cleancruisers_app/widgets/customer_sheets.dart' show AddressForm;
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
 import 'package:cleancruisers_app/screens/home_screen.dart';
 import 'package:flutter/material.dart';
@@ -100,7 +100,12 @@ void main() {
   });
 
   testWidgets('the address form checks the pincode as it is typed', (tester) async {
-    await pump(tester, const AddressScreen(), const {});
+    await pump(
+        tester,
+        Scaffold(
+            body: ListView(
+                children: [AddressForm(onChanged: (_, __) {})])),
+        const {});
     await tester.enterText(find.widgetWithText(TextField, 'Pincode'), '400001');
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));

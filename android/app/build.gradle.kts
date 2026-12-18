@@ -14,6 +14,16 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// Google Maps key: the same MAPS_API_KEY the app gets through
+// --dart-define-from-file (dart_defines/ is not committed).
+@Suppress("UNCHECKED_CAST")
+val mapsApiKey: String = rootProject.file("../dart_defines")
+    .listFiles { f -> f.name.endsWith(".json") }
+    ?.mapNotNull { f ->
+        (groovy.json.JsonSlurper().parse(f) as Map<String, Any?>)["MAPS_API_KEY"] as String?
+    }
+    ?.firstOrNull { it.isNotBlank() } ?: ""
+
 android {
     namespace = "com.cleancruisers.in"
     compileSdk = flutter.compileSdkVersion
@@ -30,6 +40,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     signingConfigs {

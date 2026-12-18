@@ -31,12 +31,17 @@ class SavedAddress {
   /// phone is offline. The app keeps working from the phone's copy.
   final String? serverId;
 
+  /// Picked on the map at sign-up: only the area and pincode are known.
+  /// The flat, landmark and parking are asked before the first booking.
+  final bool needsDetails;
+
   const SavedAddress({
     required this.id,
     required this.label,
     required this.address,
     this.pin,
     this.serverId,
+    this.needsDetails = false,
   });
 
   SavedAddress copyWith(
@@ -44,13 +49,15 @@ class SavedAddress {
           String? address,
           String? pin,
           bool clearPin = false,
-          String? serverId}) =>
+          String? serverId,
+          bool? needsDetails}) =>
       SavedAddress(
         id: id,
         label: label ?? this.label,
         address: address ?? this.address,
         pin: clearPin ? null : (pin ?? this.pin),
         serverId: serverId ?? this.serverId,
+        needsDetails: needsDetails ?? this.needsDetails,
       );
 
   Map<String, dynamic> toJson() => {
@@ -59,6 +66,7 @@ class SavedAddress {
         'address': address,
         'pin': pin,
         if (serverId != null) 'serverId': serverId,
+        if (needsDetails) 'needsDetails': true,
       };
 
   factory SavedAddress.fromJson(Map<String, dynamic> j) => SavedAddress(
@@ -70,6 +78,7 @@ class SavedAddress {
         address: j['address'] as String? ?? '',
         pin: j['pin'] as String?,
         serverId: j['serverId'] as String?,
+        needsDetails: j['needsDetails'] == true,
       );
 }
 

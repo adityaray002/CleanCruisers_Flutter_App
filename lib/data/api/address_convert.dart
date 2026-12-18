@@ -2,16 +2,32 @@
 // landmark · Parking: …") plus an optional "lat,lng" pin. The server keeps
 // the parts (contract `Address`). These convert between the two.
 
-import '../../models/booking.dart' show parkingOf, withParking;
+import '../../models/booking.dart' show parkingOf, splitPincode, withParking;
 import 'models.dart';
 
-/// Parts of a one-line address, for the server.
+/// Parts of a one-line address, for the server. [areaOnly]: the line is
+/// just the area and pincode (picked on the map, flat not given yet).
 ApiAddress? apiAddressFromLine(String line, String? pin,
-    {String label = 'home', bool isDefault = false, String? id}) {
+    {String label = 'home',
+    bool isDefault = false,
+    String? id,
+    bool areaOnly = false}) {
   final full = line.trim();
   if (full.isEmpty) return null;
   final parking = parkingOf(full);
   final base = withParking(full, null);
+  if (areaOnly) {
+    final (area, pincode) = splitPincode(base);
+    return ApiAddress(
+        id: id,
+        label: label,
+        flat: '',
+        area: area,
+        pincode: pincode,
+        parking: parking,
+        pin: _apiPin(pin),
+        isDefault: isDefault);
+  }
   final parts =
       base.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
   var landmark = '';
@@ -23,12 +39,7 @@ ApiAddress? apiAddressFromLine(String line, String? pin,
   final building =
       parts.length > 2 ? parts.sublist(1, parts.length - 1).join(', ') : '';
   final pincode = RegExp(r'\b\d{6}\b').firstMatch(base)?.group(0) ?? '';
-  ApiPin? apiPin;
-  final ll = pin?.split(',');
-  if (ll != null && ll.length == 2) {
-    final lat = double.tryParse(ll[0]), lng = double.tryParse(ll[1]);
-    if (lat != null && lng != null) apiPin = ApiPin(lat, lng, PinSource.pasted);
-  }
+  final apiPin = _apiPin(pin);
   return ApiAddress(
     id: id,
     label: label,
@@ -41,6 +52,13 @@ ApiAddress? apiAddressFromLine(String line, String? pin,
     pin: apiPin,
     isDefault: isDefault,
   );
+}
+
+ApiPin? _apiPin(String? pin) {
+  final ll = pin?.split(',');
+  if (ll == null || ll.length != 2) return null;
+  final lat = double.tryParse(ll[0]), lng = double.tryParse(ll[1]);
+  return lat != null && lng != null ? ApiPin(lat, lng, PinSource.pasted) : null;
 }
 
 /// The app's one line for a server address (with its parking note).
