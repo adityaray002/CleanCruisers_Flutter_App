@@ -21,7 +21,27 @@ class Spot {
   final double lat, lng;
   final String area; // "Sector 13, Dwarka"
   final String pincode; // "110075", or '' when the geocoder has none
-  const Spot(this.lat, this.lng, {this.area = '', this.pincode = ''});
+
+  /// The place's own name when known ("Durga Pooja Apartments"): shown on
+  /// the pin and filled in as the building.
+  final String name;
+
+  /// The whole address as Google or the phone writes it, for the card.
+  final String full;
+  const Spot(this.lat, this.lng,
+      {this.area = '', this.pincode = '', this.name = '', this.full = ''});
+
+  Spot copyWith({double? lat, double? lng, String? name}) => Spot(
+      lat ?? this.lat, lng ?? this.lng,
+      area: area, pincode: pincode, name: name ?? this.name, full: full);
+
+  /// Metres to [o] (flat-earth, fine for a few hundred metres).
+  double metresTo(Spot o) {
+    const m = 111320.0;
+    final dy = (lat - o.lat) * m;
+    final dx = (lng - o.lng) * m * 0.88; // cos(28°)
+    return sqrt(dx * dx + dy * dy);
+  }
 
   /// "lat,lng" as the address book keeps it.
   String get pin => '${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}';
@@ -136,7 +156,8 @@ class GooglePlaceSearch implements PlaceSearch {
         Uri.parse('$_base/places/$placeId?sessionToken=$_session'),
         headers: {
           ...await _headers(),
-          'X-Goog-FieldMask': 'location,addressComponents',
+          'X-Goog-FieldMask':
+              'location,addressComponents,displayName,formattedAddress',
         });
     _session = _newSession(); // a pick ends the search session (billing)
     if (r.statusCode != 200) return null;
@@ -156,7 +177,11 @@ class GooglePlaceSearch implements PlaceSearch {
 
     return Spot(lat, lng,
         area: areaOf(part('sublocality_level_1'), part('locality')),
-        pincode: part('postal_code'));
+        pincode: part('postal_code'),
+        name: (j['displayName']?['text'] as String? ?? '').trim(),
+        full: (j['formattedAddress'] as String? ?? '')
+            .replaceFirst(RegExp(r',\s*India$'), '')
+            .trim());
   }
 }
 
@@ -171,15 +196,27 @@ class PhoneGeo implements Geo {
       final marks = await _geo.placemarkFromCoordinates(lat, lng);
       final m = marks.firstOrNull;
       if (m == null) return Spot(lat, lng);
-      return Spot(lat, lng,
-          area: areaOf(
-              [m.subLocality, m.thoroughfare]
-                      .whereType<String>()
-                      .where((s) => s.trim().isNotEmpty)
-                      .firstOrNull ??
-                  '',
-              m.locality ?? ''),
-          pincode: (m.postalCode ?? '').trim());
+      String t(String? s) => (s ?? '').trim();
+      final pincode = t(m.postalCode);
+      final area = areaOf(
+          [m.subLocality, m.thoroughfare]
+                  .map(t)
+                  .where((s) => s.isNotEmpty)
+                  .firstOrNull ??
+              '',
+          t(m.locality));
+      final parts = <String>[];
+      for (final p in [m.name, m.thoroughfare, m.subLocality, m.locality, m.administrativeArea]) {
+        final s = t(p);
+        // Skip plus codes ("H2QF+9C") and repeats.
+        if (s.isEmpty || s.contains('+') || parts.contains(s)) continue;
+        parts.add(s);
+      }
+      final full = [
+        parts.join(', '),
+        if (pincode.isNotEmpty) pincode,
+      ].where((s) => s.isNotEmpty).join(' ');
+      return Spot(lat, lng, area: area, pincode: pincode, full: full);
     } catch (_) {
       return Spot(lat, lng);
     }

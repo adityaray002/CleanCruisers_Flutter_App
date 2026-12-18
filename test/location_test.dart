@@ -8,6 +8,7 @@ import 'package:cleancruisers_app/data/location/location_services.dart';
 import 'package:cleancruisers_app/models/address.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
+import 'package:cleancruisers_app/screens/location/complete_details_screen.dart';
 import 'package:cleancruisers_app/screens/location/map_pin_screen.dart';
 import 'package:cleancruisers_app/screens/location/select_location_screen.dart';
 import 'dart:convert';
@@ -17,6 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'fixtures.dart';
@@ -31,7 +33,11 @@ class FakeSearch implements PlaceSearch {
       ];
   @override
   Future<Spot?> spotOf(String placeId) async =>
-      const Spot(28.59, 77.03, area: 'Sector 13, Dwarka', pincode: '110075');
+      const Spot(28.59, 77.03,
+          area: 'Sector 13, Dwarka',
+          pincode: '110075',
+          name: 'Durga Pooja Apartments',
+          full: 'Sector 13, Dwarka, Delhi 110075');
 }
 
 class FakeGeo implements Geo {
@@ -68,6 +74,42 @@ Future<void> pump(WidgetTester tester, Widget screen,
   await settle(tester);
 }
 
+/// The sign-up location screens with their routes (Home is a stand-in).
+Future<void> pumpFlow(WidgetTester tester,
+    {Spot? start, List<Override> extra = const []}) async {
+  final router = GoRouter(initialLocation: '/login/address', routes: [
+    GoRoute(
+        path: '/login/address',
+        builder: (_, __) => MapPinScreen(start: start)),
+    GoRoute(
+        path: '/login/search',
+        builder: (_, __) => const SelectLocationScreen()),
+    GoRoute(
+        path: '/login/details',
+        builder: (_, s) => CompleteDetailsScreen(spot: s.extra! as Spot)),
+    GoRoute(path: '/login/name', builder: (_, __) => const Text('Name step')),
+  ]);
+  SharedPreferences.setMockInitialValues(const {});
+  final prefs = await SharedPreferences.getInstance();
+  tester.view.physicalSize = const Size(360, 1000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  container = ProviderContainer(overrides: [
+    sharedPrefsProvider.overrideWithValue(prefs),
+    ...fakeOverrides(fixtureApi()),
+    geoProvider.overrideWithValue(FakeGeo()),
+    currentSpotProvider.overrideWithValue(
+        () async => throw const LocationUnavailable('off')),
+    ...extra,
+  ]);
+  addTearDown(container.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+  ));
+  await settle(tester);
+}
+
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -86,53 +128,97 @@ const detailsNeeded = {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('the map says we wash cars there, and confirm saves Home',
+  testWidgets(
+      'map → confirm → complete details saves Home with the flat and parking',
       (tester) async {
-    await pump(
-        tester,
-        const MapPinScreen(
-            start: Spot(28.62, 77.06,
-                area: 'Janakpuri, New Delhi', pincode: '110058')));
-    expect(find.text('Janakpuri, New Delhi'), findsOneWidget);
+    await pumpFlow(tester,
+        start: const Spot(28.59, 77.03,
+            area: 'Sector 13, Dwarka',
+            pincode: '110075',
+            name: 'Durga Pooja Apartments',
+            full: 'Azad Hind Fauj Marg, Sector 13, Dwarka, Delhi 110075'));
+    // The pin and the card name the place; the area check answers.
+    expect(find.text('Durga Pooja Apartments'), findsNWidgets(2));
+    expect(find.textContaining('Azad Hind Fauj Marg'), findsOneWidget);
     expect(find.textContaining('We wash cars here', findRichText: true),
         findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Pincode'), findsNothing);
 
     await tester.tap(find.text('Confirm location'));
     await settle(tester);
+    expect(find.text('Complete details'), findsOneWidget);
+    // The building comes from the search; the flat is needed.
+    expect(find.widgetWithText(TextField, 'Durga Pooja Apartments'),
+        findsOneWidget);
+    await tester.tap(find.text('Confirm details'));
+    await settle(tester);
+    expect(container.read(addressBookProvider).selected, isNull);
+
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Flat no. / Floor no.'), 'B-104');
+    await tester.tap(find.text('Open'));
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Pillar / bay no. (optional)'), 'Gate 2');
+    await tester.pump();
+    await tester.tap(find.text('Confirm details'));
+    await settle(tester);
     final home = container.read(addressBookProvider).selected!;
     expect(home.label, AddressLabel.home);
-    expect(home.address, 'Janakpuri, New Delhi 110058');
-    expect(home.pin, '28.62000,77.06000');
-    expect(home.needsDetails, isTrue);
+    expect(home.address,
+        'B-104, Durga Pooja Apartments, Sector 13, Dwarka 110075 · Parking: Open Driveway · Gate 2');
+    expect(home.needsDetails, isFalse);
+    expect(home.pin, '28.59000,77.03000');
     expect(container.read(profileProvider).address, home.address);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('outside the area the map says so (and still saves)',
-      (tester) async {
-    await pump(
-        tester,
-        const MapPinScreen(
-            start:
-                Spot(18.92, 72.83, area: 'Colaba, Mumbai', pincode: '400001')));
+  testWidgets('the map starts at the phone\'s location', (tester) async {
+    await pumpFlow(tester, extra: [
+      currentSpotProvider.overrideWithValue(() async => const Spot(28.62, 77.06)),
+    ]);
+    expect(find.text('Janakpuri, New Delhi'), findsOneWidget);
+    expect(find.textContaining('We wash cars here', findRichText: true),
+        findsOneWidget);
+  });
+
+  testWidgets('outside the area the map says so', (tester) async {
+    await pumpFlow(tester,
+        start: const Spot(18.92, 72.83, area: 'Colaba, Mumbai', pincode: '400001'));
     expect(find.textContaining('Not in your area yet', findRichText: true),
         findsOneWidget);
   });
 
   testWidgets('no pincode from the map: it is asked before confirming',
       (tester) async {
-    await pump(tester,
-        const MapPinScreen(start: Spot(28.62, 77.06, area: 'Somewhere')),
+    await pumpFlow(tester,
+        start: const Spot(28.62, 77.06),
         extra: [geoProvider.overrideWithValue(_NoPincodeGeo())]);
-    expect(find.text('Add the pincode to check the area'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Pincode'), findsOneWidget);
     await tester.tap(find.text('Confirm location'));
     await settle(tester);
-    expect(container.read(addressBookProvider).selected, isNull);
+    expect(find.text('Complete details'), findsNothing);
 
     await tester.enterText(find.widgetWithText(TextField, 'Pincode'), '110058');
     await settle(tester);
     expect(find.textContaining('We wash cars here', findRichText: true),
         findsOneWidget);
+  });
+
+  testWidgets('search from the map comes back with the place', (tester) async {
+    await pumpFlow(tester,
+        start: const Spot(28.62, 77.06),
+        extra: [placeSearchProvider.overrideWithValue(FakeSearch())]);
+    await tester.tap(find.text('Search society, area or pincode'));
+    await settle(tester);
+    expect(find.text('Select location'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Durga Pooja');
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    await tester.tap(find.text('Durga Pooja Apartments'));
+    await settle(tester);
+    expect(find.text('Select location'), findsNothing);
+    expect(find.textContaining('Sector 13, Dwarka'), findsWidgets);
+    expect(find.textContaining('110075'), findsWidgets);
   });
 
   testWidgets('search shows places; a pincode offers itself', (tester) async {
@@ -254,7 +340,8 @@ void main() {
     expect(spot.lat, 28.59);
     expect(seen.first.headers['X-Goog-Api-Key'], 'test-key');
     expect(jsonDecode(seen.first.body)['includedRegionCodes'], ['in']);
-    expect(seen.last.headers['X-Goog-FieldMask'], 'location,addressComponents');
+    expect(seen.last.headers['X-Goog-FieldMask'],
+        'location,addressComponents,displayName,formattedAddress');
   });
 
   test('areaOf joins the locality and city once', () {

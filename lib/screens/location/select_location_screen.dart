@@ -7,12 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
 import '../../data/location/location_services.dart';
 import '../../models/booking.dart' show isPincode;
-import '../../providers/app_providers.dart';
+import 'map_pin_screen.dart' show kMapStart;
 import '../../widgets/ui.dart';
 
-/// Sign-up, after the name: where the car is parked. Search a society or
-/// area, use the phone's location, or move a pin on the map. The flat and
-/// parking come later, before the first booking.
+/// Search from the map: a society, area or pincode, or the phone's
+/// location. Picking one goes back to the map with it.
 class SelectLocationScreen extends ConsumerStatefulWidget {
   const SelectLocationScreen({super.key});
 
@@ -21,23 +20,12 @@ class SelectLocationScreen extends ConsumerStatefulWidget {
       _SelectLocationScreenState();
 }
 
-/// Delhi (Connaught Place): where "Locate on map" starts without a fix.
-const kMapStart = Spot(28.6315, 77.2167);
-
 class _SelectLocationScreenState extends ConsumerState<SelectLocationScreen> {
   final _query = TextEditingController();
   Timer? _debounce;
   List<PlaceHit> _hits = const [];
   bool _searching = false, _busy = false;
   String? _searchError;
-
-  @override
-  void initState() {
-    super.initState();
-    // A customer on a new phone: their saved addresses come back from the
-    // server; once one is selected the router moves on by itself.
-    ref.read(addressBookProvider.notifier).restoreFromServer();
-  }
 
   @override
   void dispose() {
@@ -92,7 +80,7 @@ class _SelectLocationScreenState extends ConsumerState<SelectLocationScreen> {
         return;
       }
       FocusScope.of(context).unfocus();
-      context.push('/login/map', extra: spot);
+      context.pop(spot);
     } on LocationUnavailable catch (e) {
       if (mounted) showMessage(context, e.message);
     } catch (_) {
@@ -105,14 +93,14 @@ class _SelectLocationScreenState extends ConsumerState<SelectLocationScreen> {
   void _current() => _run(() => ref.read(currentSpotProvider)(),
       failed: 'Couldn\'t find your location. Search for it instead.');
 
-  void _onMap() => _run(() async => kMapStart);
+  void _onMap() => context.pop();
 
   void _pick(PlaceHit h) =>
       _run(() => ref.read(placeSearchProvider).spotOf(h.id));
 
   void _pincode(String pin) => _run(() async =>
       await ref.read(geoProvider).ofPincode(pin) ??
-      // The map still opens (near Delhi) with the pincode kept.
+      // The map still moves (near Delhi) with the pincode kept.
       Spot(kMapStart.lat, kMapStart.lng, pincode: pin));
 
   @override
@@ -133,8 +121,7 @@ class _SelectLocationScreenState extends ConsumerState<SelectLocationScreen> {
             leading: IconButton(
               tooltip: 'Back',
               icon: const Icon(Icons.arrow_back_rounded),
-              // The name step is filled in already; it opens with what was saved.
-              onPressed: () => context.go('/login/name'),
+              onPressed: () => context.pop(),
             ),
             centerTitle: true,
             title: Text('Select location', style: AppText.h3),
@@ -234,17 +221,6 @@ class _SelectLocationScreenState extends ConsumerState<SelectLocationScreen> {
               else if (q.length >= 3 && !searchable)
                 Text('Type your 6-digit pincode, or use your current location.',
                     style: AppText.small),
-              const SizedBox(height: AppSpace.xl),
-              Center(
-                child: TextButton(
-                  // Look at services and prices first; booking asks for the
-                  // address if it's still missing.
-                  onPressed: _busy
-                      ? null
-                      : () => ref.read(setupSkippedProvider.notifier).skip(),
-                  child: const Text('Skip, just browsing'),
-                ),
-              ),
             ],
           ),
         ));
