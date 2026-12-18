@@ -79,7 +79,8 @@ class _NotHereCardState extends ConsumerState<_NotHereCard> {
   String? get _pincode => pincodeOf(widget.address.address);
 
   String get _area {
-    final a = apiAddressFromLine(widget.address.address, widget.address.pin);
+    final a = apiAddressFromLine(widget.address.address, widget.address.pin,
+        areaOnly: widget.address.needsDetails);
     return a == null ? '' : splitPincode(a.area).$1;
   }
 

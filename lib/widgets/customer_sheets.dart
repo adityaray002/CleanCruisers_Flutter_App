@@ -32,6 +32,9 @@ class AddressForm extends ConsumerStatefulWidget {
   /// ("Use my current location" in the address picker).
   final bool locateOnStart;
 
+  /// [initialAddress] is only the area and pincode (picked on the map).
+  final bool areaOnly;
+
   const AddressForm({
     super.key,
     this.initialAddress = '',
@@ -39,6 +42,7 @@ class AddressForm extends ConsumerStatefulWidget {
     required this.onChanged,
     this.autofocus = false,
     this.locateOnStart = false,
+    this.areaOnly = false,
   });
 
   @override
@@ -59,7 +63,12 @@ class _AddressFormState extends ConsumerState<AddressForm> {
         if (mounted) _locate();
       });
     }
-    final (parts, parking) = _split(widget.initialAddress);
+    final (parts, parking) = widget.areaOnly
+        ? (
+            {'area': withParking(widget.initialAddress, null)},
+            parkingOf(widget.initialAddress) ?? ''
+          )
+        : _split(widget.initialAddress);
     if (parking.toLowerCase().contains('open')) {
       _parkingType = 'Open Sky';
     } else if (parking.toLowerCase().contains('stilt')) {
@@ -205,7 +214,7 @@ class _AddressFormState extends ConsumerState<AddressForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final pinCard = <Widget>[
       AppCard(
         selected: _pin != null,
         padding: const EdgeInsets.all(AppSpace.md),
@@ -252,6 +261,8 @@ class _AddressFormState extends ConsumerState<AddressForm> {
             ),
         ]),
       ),
+    ];
+    final parking = <Widget>[
       const SizedBox(height: AppSpace.lg),
       Text('Where is your car parked?', style: AppText.smallStrong),
       const SizedBox(height: 8),
@@ -338,6 +349,8 @@ class _AddressFormState extends ConsumerState<AddressForm> {
           ],
         ),
       ),
+    ];
+    final society = <Widget>[
       const SizedBox(height: 12),
       Text('Apartment & Society Details', style: AppText.smallStrong),
       const SizedBox(height: 8),
@@ -349,18 +362,43 @@ class _AddressFormState extends ConsumerState<AddressForm> {
         hasPincode: isPincode(_pincode),
         coverage: isPincode(_pincode) || _pin != null
             ? ref
-                    .watch(coverageProvider(coverageKey(
-                        isPincode(_pincode) ? _pincode : '', _pin)))
+                    .watch(coverageProvider(
+                        coverageKey(isPincode(_pincode) ? _pincode : '', _pin)))
                     .valueOrNull ??
                 Coverage.unverified
             : Coverage.unverified,
       ),
       const SizedBox(height: AppSpace.md),
+    ];
+    final house = <Widget>[
       _field('flat', 'House / flat no.', Icons.home_outlined,
           hint: 'e.g. Tower 3, Flat 402', autofocus: widget.autofocus),
       _field(
           'landmark', 'Nearby Gate / Landmark (optional)', Icons.place_outlined,
           hint: 'e.g. near gate 2 entry', last: true),
+    ];
+    if (widget.areaOnly) {
+      // Picked on the map: the area is known, so the house comes first and
+      // the area shows as one line.
+      final (c, a) = (_c['area']!.text.trim(), _pincode);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.location_on_rounded,
+              color: AppColors.primary, size: 20),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+              child: Text(c.isEmpty ? a : '$c $a', style: AppText.bodyStrong)),
+        ]),
+        const SizedBox(height: AppSpace.lg),
+        ...house,
+        ...parking,
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ...pinCard,
+      ...parking,
+      ...society,
+      ...house,
     ]);
   }
 }
@@ -744,7 +782,9 @@ Future<void> showAddressForm(BuildContext context, WidgetRef ref,
           : !taken.contains(AddressLabel.work)
               ? AddressLabel.work
               : AddressLabel.other);
-  var address = existing?.address ?? '';
+  // Only the area is known yet: nothing to save until the flat is in.
+  var address =
+      existing == null || existing.needsDetails ? '' : existing.address;
   var pin = existing?.pin;
   return _sheet(
     context,
@@ -778,6 +818,7 @@ Future<void> showAddressForm(BuildContext context, WidgetRef ref,
         AddressForm(
           initialAddress: existing?.address ?? '',
           initialPin: existing?.pin,
+          areaOnly: existing?.needsDetails ?? false,
           locateOnStart: locate,
           onChanged: (a, pn) => setState(() {
             address = a;

@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../data/auth_service.dart' show OtpSession;
+import '../data/location/location_services.dart' show Spot;
+import '../screens/location/complete_details_screen.dart';
+import '../screens/location/map_pin_screen.dart';
+import '../screens/location/select_location_screen.dart';
 import '../providers/api_providers.dart';
 import '../models/service.dart';
 import '../providers/app_providers.dart';
@@ -106,7 +110,12 @@ String? authRedirect(
   if (path == '/') return '/home';
   if (path == '/splash' || !configured) return null;
   final onLogin = path.startsWith('/login');
-  const onboarding = {'/login/name', '/login/address'};
+  const onboarding = {
+    '/login/name',
+    '/login/address',
+    '/login/search',
+    '/login/details',
+  };
   if (!signedIn) {
     return onLogin && !onboarding.contains(path) ? null : '/login';
   }
@@ -120,7 +129,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authServiceProvider);
   final refresh = _AuthRefresh(auth.changes);
   ref.onDispose(refresh.dispose);
-  ref.listen(profileProvider.select((p) => p.ready), (_, __) => refresh.ping());
+  ref.listen(profileProvider.select((p) => p.address.trim().isNotEmpty),
+      (_, __) => refresh.ping());
   ref.listen(setupSkippedProvider, (_, __) => refresh.ping());
   return GoRouter(
     initialLocation: '/splash',
@@ -130,8 +140,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       configured: auth.available,
       signedIn: auth.signedIn,
       hasName: auth.name != null,
-      hasSetup:
-          ref.read(profileProvider).ready || ref.read(setupSkippedProvider),
+      // An address is enough: the car size is asked when booking.
+      hasSetup: ref.read(profileProvider).address.trim().isNotEmpty ||
+          ref.read(setupSkippedProvider),
     ),
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(),
@@ -156,8 +167,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => OtpScreen(session: s.extra! as OtpSession),
       ),
       GoRoute(path: '/login/name', builder: (_, __) => const NameScreen()),
+      // Sign-up location: the map first, search on top, then the details.
       GoRoute(
-          path: '/login/address', builder: (_, __) => const AddressScreen()),
+          path: '/login/address',
+          builder: (_, s) => MapPinScreen(start: s.extra as Spot?)),
+      GoRoute(
+          path: '/login/search',
+          builder: (_, __) => const SelectLocationScreen()),
+      GoRoute(
+        path: '/login/details',
+        redirect: (_, s) => s.extra is Spot ? null : '/login/address',
+        builder: (_, s) => CompleteDetailsScreen(spot: s.extra! as Spot),
+      ),
       if (kFakeServer)
         GoRoute(
             path: '/test-tools',
@@ -225,8 +246,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const _BackTo('/profile', PlansScreen())),
       GoRoute(
           path: '/delete-account',
-          builder: (_, __) =>
-              const _BackTo('/profile', DeleteAccountScreen())),
+          builder: (_, __) => const _BackTo('/profile', DeleteAccountScreen())),
       GoRoute(
           path: '/referral',
           builder: (_, __) => const _BackTo('/profile', ReferralScreen())),

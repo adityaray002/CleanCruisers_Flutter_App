@@ -10,6 +10,10 @@ import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:cleancruisers_app/screens/addresses_screen.dart';
 import 'package:cleancruisers_app/screens/auth/login_screen.dart';
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
+import 'package:cleancruisers_app/data/location/location_services.dart';
+import 'package:cleancruisers_app/screens/location/complete_details_screen.dart';
+import 'package:cleancruisers_app/screens/location/map_pin_screen.dart';
+import 'package:cleancruisers_app/screens/location/select_location_screen.dart';
 import 'package:cleancruisers_app/screens/booking_detail_screen.dart';
 import 'package:cleancruisers_app/screens/booking_sent_screen.dart';
 import 'package:cleancruisers_app/screens/bookings_screen.dart';
@@ -136,7 +140,43 @@ void main() {
     await toSlot(t);
     await next(t);
   });
-  both('onboard_address', const AddressScreen(), 1000);
+  both('onboard_location', const SelectLocationScreen(), 900,
+      interact: (t) => t.enterText(find.byType(TextField), '110058'));
+  both(
+      'onboard_map',
+      const MapPinScreen(
+          start: Spot(28.59, 77.03,
+              area: 'Sector 13, Dwarka',
+              pincode: '110075',
+              name: 'Durga Pooja Apartments',
+              full: 'Azad Hind Fauj Marg, Phase 1, Sector 13, Dwarka, Delhi 110075')),
+      800,
+      overrides: fakeOverrides(fixtureApi()));
+  both(
+      'onboard_details',
+      const CompleteDetailsScreen(
+          spot: Spot(28.59, 77.03,
+              area: 'Sector 13, Dwarka',
+              pincode: '110075',
+              name: 'Durga Pooja Apartments',
+              full: 'Azad Hind Fauj Marg, Phase 1, Sector 13, Dwarka, Delhi 110075')),
+      900,
+      interact: (t) async {
+        await t.enterText(
+            find.widgetWithText(TextField, 'Flat no. / Floor no.'), 'B-104');
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      });
+  both('book_details', const BookingFlowScreen(serviceId: 'wash-full'), 1300,
+      prefs: const {
+        'profile_v1': '{"name":"Rahul Sharma","phone":"9876543210",'
+            '"address":"Janakpuri, New Delhi 110058","pin":"28.62,77.06",'
+            '"car":"hatchback","carModel":"White Swift"}',
+        'addresses_v1': '{"items":[{"id":"home","label":"home",'
+            '"address":"Janakpuri, New Delhi 110058","pin":"28.62,77.06",'
+            '"needsDetails":true}],"selectedId":"home"}',
+      },
+      overrides: fakeOverrides(fixtureApi()));
   // Outside the area we serve (Mumbai pincode).
   const notLive = {
     'profile_v1': '{"name":"Rahul Sharma","phone":"9876543210",'
@@ -147,14 +187,6 @@ void main() {
       prefs: notLive, overrides: fakeOverrides(nl));
   both('book_not_live', const BookingFlowScreen(serviceId: 'wash-full'), 800,
       prefs: notLive, overrides: fakeOverrides(fixtureApi()));
-  both('address_pincode', const AddressScreen(), 1200,
-      overrides: fakeOverrides(fixtureApi()),
-      interact: (t) async {
-        await t.enterText(find.widgetWithText(TextField, 'Area / society'), 'Sector 15, Noida');
-        await t.enterText(find.widgetWithText(TextField, 'Pincode'), '201301');
-        await t.pump(const Duration(milliseconds: 300));
-        await t.pump(const Duration(milliseconds: 300));
-      });
   final sentApi = fixtureApi();
   both(
       'sent',

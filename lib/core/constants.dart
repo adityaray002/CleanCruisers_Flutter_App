@@ -19,3 +19,8 @@ const kLinkedIn = 'https://linkedin.com/company/cleancruisers/about/';
 
 // ── Booking WhatsApp number ───────────────────────────────────────────────────
 const kBookingWhatsApp = '918920230357';
+
+// ── Maps ──────────────────────────────────────────────────────────────────────
+/// Google Maps + Places key (--dart-define MAPS_API_KEY, from dart_defines/).
+/// Empty: location works without a map or search (GPS and pincode only).
+const kMapsKey = String.fromEnvironment('MAPS_API_KEY');

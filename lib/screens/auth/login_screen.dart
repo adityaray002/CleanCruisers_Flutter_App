@@ -10,11 +10,9 @@ import '../../data/api/fake/fake_api.dart' show FakeApi;
 import '../../data/api/models.dart' show ApiCar, ApiException;
 import '../../data/auth_service.dart';
 import '../../data/business_info.dart';
-import '../../models/address.dart';
 import '../../models/booking.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/app_providers.dart';
-import '../../widgets/customer_sheets.dart' show AddressForm;
 import '../../widgets/ui.dart';
 
 // ── Shared layout (v3 design) ────────────────────────────────────────────────
@@ -734,104 +732,6 @@ class _NameScreenState extends ConsumerState<NameScreen> {
 }
 
 // ── Step 4: where the car is parked (first login only) ───────────────────────
-class AddressScreen extends ConsumerStatefulWidget {
-  const AddressScreen({super.key});
-
-  @override
-  ConsumerState<AddressScreen> createState() => _AddressScreenState();
-}
-
-class _AddressScreenState extends ConsumerState<AddressScreen> {
-  late final _profile = ref.read(profileProvider);
-  late String _address = _profile.address;
-  late String? _pin = _profile.pin;
-  late CarType? _car = _profile.car;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // A customer on a new phone: their saved addresses come back from the
-    // server; once one is selected the router moves on by itself.
-    ref.read(addressBookProvider.notifier).restoreFromServer();
-  }
-
-  bool get _valid => _address.isNotEmpty && _car != null;
-
-  Future<void> _save() async {
-    if (!_valid || _saving) return;
-    setState(() => _saving = true);
-    // Car first, then the address goes into the address book as "Home"
-    // (selecting it fills the profile). The router then moves on to Home.
-    await ref
-        .read(profileProvider.notifier)
-        .save(ref.read(profileProvider).copyWith(car: _car));
-    final book = ref.read(addressBookProvider);
-    final home =
-        book.items.where((a) => a.label == AddressLabel.home).firstOrNull;
-    await ref.read(addressBookProvider.notifier).save(SavedAddress(
-          id: home?.id ?? 'home',
-          label: AddressLabel.home,
-          address: _address,
-          pin: _pin,
-        ));
-    if (mounted) setState(() => _saving = false);
-  }
-
-  Future<void> _skip() async {
-    // Keep the car if they picked one: it gives exact prices while browsing.
-    if (_car != null && _profile.car == null) {
-      await ref
-          .read(profileProvider.notifier)
-          .save(ref.read(profileProvider).copyWith(car: _car));
-    }
-    await ref.read(setupSkippedProvider.notifier).skip();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _AuthScaffold(
-      step: 2,
-      steps: 2,
-      showBack: true,
-      // The name step is filled in already; it opens with what was saved.
-      onBack: () => context.go('/login/name'),
-      title: 'Where do you park?',
-      subtitle: 'Our expert comes here for every wash.',
-      action: Column(mainAxisSize: MainAxisSize.min, children: [
-        PrimaryButton(
-            label: 'Start booking',
-            loading: _saving,
-            onPressed: _valid ? _save : null),
-        // Let people look at services and prices first; booking will ask
-        // for the address if it's still missing.
-        TextButton(
-          onPressed: _saving ? null : _skip,
-          child: const Text('Skip, just browsing'),
-        ),
-      ]),
-      children: [
-        // Customers from before onboarding asked for the car may not have one.
-        if (_profile.car == null) ...[
-          Text('Your car\'s size', style: AppText.h3),
-          const SizedBox(height: AppSpace.md),
-          CarTypePicker(
-              selected: _car, onChanged: (c) => setState(() => _car = c)),
-          const SizedBox(height: AppSpace.xxl),
-        ],
-        AddressForm(
-          initialAddress: _profile.address,
-          initialPin: _profile.pin,
-          onChanged: (a, p) => setState(() {
-            _address = a;
-            _pin = p;
-          }),
-        ),
-      ],
-    );
-  }
-}
-
 /// The four car sizes as a list: name, example models (which size am I?),
 /// an optional price, and a radio.
 class CarTypePicker extends StatelessWidget {

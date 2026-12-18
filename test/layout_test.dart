@@ -11,7 +11,11 @@ import 'package:cleancruisers_app/models/service.dart';
 import 'package:cleancruisers_app/providers/api_providers.dart';
 import 'package:cleancruisers_app/providers/app_providers.dart';
 import 'package:cleancruisers_app/screens/addresses_screen.dart';
+import 'package:cleancruisers_app/data/location/location_services.dart';
 import 'package:cleancruisers_app/screens/auth/login_screen.dart';
+import 'package:cleancruisers_app/screens/location/complete_details_screen.dart';
+import 'package:cleancruisers_app/screens/location/map_pin_screen.dart';
+import 'package:cleancruisers_app/screens/location/select_location_screen.dart';
 import 'package:cleancruisers_app/screens/booking/booking_flow_screen.dart';
 import 'package:cleancruisers_app/screens/booking_detail_screen.dart';
 import 'package:cleancruisers_app/screens/booking_sent_screen.dart';
@@ -82,7 +86,22 @@ void main() {
       const {}
     ),
     'Sign up: name and car': (const NameScreen(), const {}),
-    'Sign up: address': (const AddressScreen(), const {}),
+    'Sign up: search': (const SelectLocationScreen(), const {}),
+    'Sign up: details': (
+      const CompleteDetailsScreen(
+          spot: Spot(28.59, 77.03,
+              area: 'Sector 13, Dwarka',
+              pincode: '110075',
+              name: 'Durga Pooja Apartments',
+              full: 'Azad Hind Fauj Marg, Phase 1, Sector 13, Dwarka, Delhi 110075')),
+      const {}
+    ),
+    'Sign up: map pin': (
+      const MapPinScreen(
+          start: Spot(28.62, 77.06,
+              area: 'Janakpuri, New Delhi', pincode: '110058')),
+      const {}
+    ),
   };
 
   for (final scale in [1.0, 1.3]) {

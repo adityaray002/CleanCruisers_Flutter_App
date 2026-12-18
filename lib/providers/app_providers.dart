@@ -187,7 +187,8 @@ class AddressBookNotifier extends StateNotifier<AddressBook> {
     final body = apiAddressFromLine(a.address, a.pin,
         label: a.label.name,
         isDefault: state.selectedId == a.id,
-        id: a.serverId);
+        id: a.serverId,
+        areaOnly: a.needsDetails);
     if (body == null) return;
     try {
       final api = _ref.read(apiProvider);
@@ -232,6 +233,7 @@ class AddressBookNotifier extends StateNotifier<AddressBook> {
             address: lineOfApiAddress(a),
             pin: pinOfApiAddress(a),
             serverId: a.id,
+            needsDetails: a.flat.trim().isEmpty,
           ),
       ];
       final def = list.indexWhere((a) => a.isDefault);
